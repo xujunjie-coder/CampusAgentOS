@@ -113,7 +113,7 @@ class ChatHandler(BaseHandler):
             self.write_json({"detail": "该会话正在生成回复"}, status=409)
             return
         if not temporary and MessageRepository.is_archived(username, session_id):
-            self.write_json({"detail": "请先恢复已归档的会话"}, status=409)
+            self.write_json({"detail": "请先恢复已归档的会话", "code": "session_archived"}, status=409)
             return
         # 任务10：按用户选定助理解析本轮智能体配置（显式选择会同步写入用户关联）
         employee, err = pick_assistant(username, payload.get("employee_id"))

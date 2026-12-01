@@ -7,12 +7,51 @@
  *    朗读期间口型 morph 随节奏切换；静音开关存 localStorage；
  *    关朗读时按文字增量节奏模拟张嘴（不出声）
  * 3. 降级链：GLB 加载失败 → 低多边形程序化数字人；WebGL 不可用 → 纯文字页
- * 4. 对话完全复用 /api/chat SSE 契约（与 chat.js 同帧格式），session_id=avatar3d
+ * 4. 对话完全复用 /api/chat SSE 契约（与 chat.js 同帧格式），每次打开使用独立会话
  */
 (function () {
     "use strict";
 
-    var SESSION_ID = "avatar3d";
+    var avatarSessionId = null;
+
+    function newAvatarSession() {
+        var bytes = new Uint8Array(16);
+        if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(bytes);
+            avatarSessionId = "avatar_" + Array.from(bytes, function (byte) {
+                return byte.toString(16).padStart(2, "0");
+            }).join("");
+        } else {
+            avatarSessionId = "avatar_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2);
+        }
+        return avatarSessionId;
+    }
+
+    async function requestAvatarReply(text) {
+        if (!avatarSessionId) newAvatarSession();
+        var employeeId = selectedAgent ? selectedAgent.id : null;
+        for (var attempt = 0; attempt < 2; attempt++) {
+            var response = await fetch("/api/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Xsrftoken": xsrfToken()
+                },
+                body: JSON.stringify({ message: text, session_id: avatarSessionId, employee_id: employeeId }),
+                credentials: "same-origin"
+            });
+            // 仅归档冲突可安全重发；生成中、网络异常等情况不能重复提交。
+            if (attempt === 0 && response.status === 409) {
+                var conflict = await response.clone().json().catch(function () { return null; });
+                if (conflict && conflict.code === "session_archived") {
+                    newAvatarSession();
+                    appendCaption("系统", "原会话已归档，已自动开启新会话。", "");
+                    continue;
+                }
+            }
+            return response;
+        }
+    }
     var MODEL_URL = "/static/vendor/three/models/three-vrm-girl.glb";
     var VRM_PRESETS = [
         { id: "vroid-b", label: "VRoid 学院女主播", url: "/static/vendor/three/models/vroid-sample-b.vrm" },
@@ -1656,15 +1695,7 @@
         renderAgentSelect();
 
         // /api/chat 基线契约：JSON 请求体（与 chat.js 同口径），form 编码会被 400 拒收
-        fetch("/api/chat", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Xsrftoken": xsrfToken()
-            },
-            body: JSON.stringify({ message: text, session_id: SESSION_ID, employee_id: selectedAgent ? selectedAgent.id : null }),
-            credentials: "same-origin"
-        }).then(function (resp) {
+        requestAvatarReply(text).then(function (resp) {
             if (resp.status === 401) { location.href = "/auth/login"; return null; }
             if (!resp.ok || !resp.body) {
                 return resp.text().then(function (t) {
