@@ -12,7 +12,7 @@
 
 **[▶ 下载项目演示视频（MP4，5 分 12 秒）](https://github.com/xujunjie-coder/CampusAgentOS/releases/download/demo-2026-12-01/CampusAgentOS-demo-2026-12-01.mp4)** · [查看视频发布页](https://github.com/xujunjie-coder/CampusAgentOS/releases/tag/demo-2026-12-01)
 
-展示智能问答与知识库、多智能体协作、双校区三维地图、数字人，以及信息采集、舆情初筛和后台配置流程。视频约 127 MB，下载后可使用浏览器或本地播放器观看。
+展示智能问答与知识库、多智能体协作、双校区三维地图、数字人，以及信息采集、舆情初筛和后台配置流程。
 
 
 ## 功能与对应技术
