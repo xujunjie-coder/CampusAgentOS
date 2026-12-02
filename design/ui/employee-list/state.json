@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [
+    {
+      "id": "employee-list",
+      "current_revision": "v01",
+      "status": "delivered",
+      "artifacts": [
+        "employee-list-desktop-v01.png"
+      ],
+      "implementation_screenshots": [
+        "../../../outputs/employee-list-ui/desktop.png",
+        "../../../outputs/employee-list-ui/mobile-390.png",
+        "../../../outputs/employee-list-ui/mobile-320.png"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "revision": "v01",
+      "page_ids": [
+        "employee-list"
+      ],
+      "scope": "保留后台风格实现精简列表、卡片和更多菜单",
+      "user_message": "可以"
+    }
+  ]
+}

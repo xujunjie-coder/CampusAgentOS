@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [
+    {
+      "id": "tools-page",
+      "current_revision": "v01",
+      "status": "delivered",
+      "artifacts": [
+        "tools-page-desktop-v01.png"
+      ],
+      "implementation_screenshots": [
+        "../../../outputs/tools-page-ui/desktop.png",
+        "../../../outputs/tools-page-ui/detail.png",
+        "../../../outputs/tools-page-ui/employees.png",
+        "../../../outputs/tools-page-ui/mobile-390.png",
+        "../../../outputs/tools-page-ui/mobile-320.png"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "revision": "v01",
+      "page_ids": [
+        "tools-page"
+      ],
+      "scope": "精简工具链路页及校准工具展示元数据",
+      "user_message": "可以"
+    }
+  ]
+}

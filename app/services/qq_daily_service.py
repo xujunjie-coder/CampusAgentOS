@@ -162,6 +162,34 @@ def keyword_topics(posts):
                  post_ids=[r['id'] for r in rows],evidence=rows[0]['content'][:30]) for title,rows in ordered[:5]]
 
 
+def build_daily_body(stamp,channel,posts,reviews):
+    counts=Counter(row['level'] or 'error' for row in reviews)
+    lines=['时间：'+stamp+'（北京时间）',
+           '频道号：'+channel,
+           '取得%d篇帖子'%len(posts),
+           '高风险：%d'%counts['high'],
+           '关注：%d'%counts['watch'],
+           '常规：%d'%counts['normal'],
+           '分析失败：%d'%counts['error']]
+    by_id={post['id']:post for post in posts}
+    for level,label in (('high','高风险'),('watch','关注')):
+        selected=[row for row in reviews if row['level']==level]
+        if not selected:
+            continue
+        lines.extend(['',label+'帖子：'])
+        for number,row in enumerate(selected,1):
+            post=by_id[row['post_id']]
+            title=row.get('title') or post.get('title') or post['content'][:75]
+            suffix=' ['+row['post_id']+']'
+            if title.endswith(suffix):
+                title=title[:-len(suffix)]
+            title=' '.join(title.split())
+            lines.extend([str(number)+'. '+title,post['url']])
+    if not counts['high'] and not counts['watch']:
+        lines.extend(['','暂无高风险或关注帖子。'])
+    return '\n'.join(lines)
+
+
 def run_daily(params):
     from pathlib import Path
     options=validate_params(params)
@@ -174,31 +202,7 @@ def run_daily(params):
     except Exception:
         topics=keyword_topics(posts);topic_method='keyword_groups'
     stamp=datetime.now(TIMEZONE).strftime('%Y-%m-%d %H:%M')
-    lines=['频道热门话题日报 · '+stamp+'（北京时间）',
-           '频道：'+options['channel'],
-           '取得 %d 篇文字样本，选取互动热度最高的 %d 篇分析。'%(coverage['discovered_posts'],len(posts)),
-           '初筛：高风险 %d，关注 %d，常规 %d，分析失败/待重试 %d。'%
-           (counts['high'],counts['watch'],counts['normal'],counts['error']),
-           '统计仅针对当前样本；高风险/关注是待人工核实线索，不是违规或事实认定。','']
-    if topic_method=='keyword_groups':
-        lines.extend(['话题展示方式：归纳模型暂不可用，以下按关键词分组，并非模型生成的话题总结。',''])
-    by_id={p['id']:p for p in posts}
-    flagged=[r for r in reviews if r['level'] in ('high','watch')]
-    if flagged:
-        lines.append('待人工核实的线索（不等于已发生事故或违规）：')
-        for row in flagged[:5]:
-            post=by_id[row['post_id']]
-            category=keyword_topics([post])[0]['title']
-            lines.extend([('高风险' if row['level']=='high' else '关注')+' · '+category,
-                          '原帖：'+post['url']])
-        lines.append('具体依据请在智能舆情查看；邮件不转发昵称、个人健康或身份细节。')
-        lines.append('')
-    for n,topic in enumerate(topics,1):
-        lines.extend([str(n)+'. '+topic['title'],topic['summary'],
-                      '参考原帖：'+by_id[topic['post_ids'][0]]['url'],''])
-    lines.extend(['覆盖说明：腾讯热门页当前可见样本，并非过去24小时全量；仅按公开赞+评+转排序，未展开评论，未识别图片/音视频。',
-                  '完整初筛与证据请在本机网站“智能舆情”查看，热门快照见“采集管理”历史任务 #'+str(run_id)+'。'])
-    body='\n'.join(lines)
+    body=build_daily_body(stamp,options['channel'],posts,reviews)
     report=dict(run_id=run_id,generated_at=stamp,counts=dict(counts),topics=topics,topic_method=topic_method,coverage=coverage,body=body)
     directory=Path(config.PROJECT_ROOT)/'outputs'/'qq-channel-daily'
     directory.mkdir(parents=True,exist_ok=True)

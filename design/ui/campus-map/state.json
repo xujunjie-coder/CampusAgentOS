@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [{"id": "campus-map", "current_revision": "v01", "status": "delivered", "artifacts": ["campus-map-desktop-v01.png"], "implementation_screenshots": ["../../../outputs/campus-map-ui/desktop-xingshu.png", "../../../outputs/campus-map-ui/desktop-huafeng.png", "../../../outputs/campus-map-ui/mobile-390.png", "../../../outputs/campus-map-ui/mobile-320.png"]}],
+  "approvals": [{"page_ids": ["campus-map"], "revision": "v01", "artifacts": ["campus-map-desktop-v01.png"], "scope": "按 v01 实现校区地图，两个校区共享样式", "user_message": "可以", "context": "对确认按 v01 开始改代码的明确答复"}]
+}

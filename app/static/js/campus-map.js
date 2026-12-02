@@ -24,7 +24,37 @@
     var creditTextEl = document.getElementById("mapCreditText"), noticeLinkEl = document.getElementById("mapNoticeLink");
     var campusButtons = Array.from(document.querySelectorAll("#mapCampusSwitch button[data-campus]"));
     var categoryButtons = Array.from(document.querySelectorAll("#mapCategoryBar button[data-category]"));
-    var overlays = [detail, measurePanel, guidePanel, scale, document.getElementById("mapStageBadge"), document.getElementById("mapControls")];
+    var categoryLabel = document.getElementById("mapCategoryLabel");
+    var popovers = Array.from(document.querySelectorAll("[data-map-popover]"));
+
+    function closePopovers(except) {
+        popovers.forEach(function (popover) { if (popover !== except) popover.open = false; });
+    }
+    popovers.forEach(function (popover) {
+        popover.addEventListener("toggle", function () {
+            if (popover.open) { closePopovers(popover); closeSearch(); }
+        });
+        popover.addEventListener("click", function (event) {
+            // Pan controls stay open for repeated nudges; other actions reveal their own state.
+            var button = event.target.closest("button");
+            if (button && !button.hasAttribute("data-pan")) {
+                popover.open = false;
+                popover.querySelector("summary").focus({ preventScroll: true });
+            }
+        });
+        popover.addEventListener("focusout", function (event) {
+            if (!popover.contains(event.relatedTarget)) popover.open = false;
+        });
+    });
+    document.addEventListener("pointerdown", function (event) {
+        popovers.forEach(function (popover) { if (!popover.contains(event.target)) popover.open = false; });
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape") return;
+        var open = popovers.find(function (popover) { return popover.open; });
+        if (open) { closePopovers(); open.querySelector("summary").focus(); event.preventDefault(); }
+    });
+    var overlays = [detail, measurePanel, guidePanel, scale, document.getElementById("mapControls")];
 
     var CATEGORY_LABELS = {
         teaching: "主要教学楼",
@@ -47,10 +77,9 @@
             glb: "xingshu-campus.glb",
             auditFiles: ["buildings-01-14.json", "buildings-15-28.json", "buildings-29-42.json"],
             overviewLandmarks: new Set([
-                "教学楼", "第二教学楼", "计算机中心", "高职学院实训大楼",
-                "图书馆", "行署礼堂", "体育馆", "第一学生食堂"
+                "教学楼", "图书馆"
             ]),
-            noticeHtml: "本地图由学生绘制，非官方。<br>建筑与校门信息待核验，请以现场指示为准。",
+            noticeHtml: "学生绘制，非官方，请以现场指示为准。",
             creditHtml: '学生整理白模与名称来自 <a href="https://scswiki.com/start/xingshu-campus-map" target="_blank" rel="noopener noreferrer">SCSWiki</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）。道路与地面数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors（ODbL）</a>。',
             noticeHref: "/static/maps/xingshu-campus/NOTICE.txt"
         },
@@ -62,11 +91,9 @@
             glb: "huafeng-campus.glb",
             auditFiles: ["buildings-review.json"],
             overviewLandmarks: new Set([
-                "朝阳楼", "文科楼", "化学楼", "进德楼", "修业楼", "实训楼",
-                "图书馆", "办公大楼", "体育中心", "华凤园餐厅", "李园餐厅（二期食堂）",
-                "迎曦湖", "毓秀湖"
+                "朝阳楼", "图书馆", "迎曦湖"
             ]),
-            noticeHtml: "华凤校区白模基于 OpenStreetMap 矢量轮廓生成，非官方导航图。<br>未命名楼块、楼高与出入口待核验，请以现场指示为准。",
+            noticeHtml: "地图基于公开数据生成，非官方，请以现场指示为准。",
             creditHtml: '华凤校区白模（一期 + 二期）基于 OpenStreetMap 矢量轮廓自动生成。道路、水体、运动场与建筑轮廓数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors（ODbL 1.0）</a>。',
             noticeHref: "/static/maps/huafeng-campus/NOTICE.txt"
         }
@@ -484,8 +511,8 @@
             if (projected.z < -1 || projected.z > 1) return;
             var priority = isSelected ? 3000
                 : (isFiltering && matchesFilter) ? (cat === "teaching" ? 1600 : 1400)
-                : isGate ? 2000
-                : isOverviewLandmark ? (cat === "teaching" ? 900 : 850)
+                : isOverviewLandmark ? (cat === "teaching" ? 1700 : 1800)
+                : isGate ? 1500
                 : label.feature.kind === "place" ? 300
                 : label.feature.verification === "named" ? (cat === "teaching" ? 260 : cat === "landmark" ? 240 : 120)
                 : 0;
@@ -496,6 +523,11 @@
                 priority: priority
             });
         });
+        // Keep the overview quiet; search, filters and the top view expose the full set.
+        if (atOverview && !topView && activeCategory === "all") {
+            items.sort(function (a, b) { return b.priority - a.priority || a.id.localeCompare(b.id); });
+            items = items.slice(0, width < 680 ? 3 : 6);
+        }
         var placements = new Map(window.CampusMapLabels.place(items, width, height, "smart", reserved)
             .map(function (placement) { return [placement.id, placement]; }));
         labels.forEach(function (label, id) {
@@ -537,7 +569,7 @@
             service: makePair(0xb5b0a2, 0xe3dfd1),
             candidate: makePair(0xb8b4a8, 0xe4e0d4),
             muted: makePair(0xc9cec6, 0xe5e9e2),
-            selected: makePair(0x1f826e, 0xffe49e)
+            selected: makePair(0x003087, 0xb8d2ff)
         };
     }
 
@@ -738,6 +770,7 @@
     }
 
     function syncCategoryButtons() {
+        if (categoryLabel) categoryLabel.textContent = activeCategory === "all" ? "地点分类" : CATEGORY_LABELS[activeCategory];
         categoryButtons.forEach(function (btn) {
             var active = btn.dataset.category === activeCategory;
             btn.classList.toggle("is-active", active);
@@ -904,13 +937,8 @@
     }
 
     function syncCampusHeader(config) {
-        if (titleEl) {
-            titleEl.textContent = "";
-            titleEl.appendChild(document.createTextNode(config.title + " "));
-            var span = document.createElement("span");
-            span.textContent = config.subtitle;
-            titleEl.appendChild(span);
-        }
+        if (titleEl) titleEl.textContent = "校区地图";
+        shell.setAttribute("aria-label", config.title + "可交互三维地图");
         if (noticeEl) noticeEl.innerHTML = config.noticeHtml;
         if (creditTextEl) creditTextEl.innerHTML = config.creditHtml;
         if (noticeLinkEl) noticeLinkEl.href = config.noticeHref;
@@ -928,6 +956,8 @@
         if (guideToggle) guideToggle.disabled = disabled;
         if (resetButton) resetButton.disabled = disabled;
         campusButtons.forEach(function (btn) { btn.disabled = disabled; });
+        categoryButtons.forEach(function (btn) { btn.disabled = disabled; });
+        document.querySelectorAll(".map-pan button").forEach(function (btn) { btn.disabled = disabled; });
     }
 
     async function loadCampus(campusId) {
@@ -1001,7 +1031,7 @@
             overhead.far = farPlane;
             overhead.updateProjectionMatrix();
             var gridSpan = Math.max(4000, Math.ceil(campusSpan * 4 / 1000) * 1000);
-            grid = new THREE.GridHelper(gridSpan, Math.round(gridSpan / 50), 0x739184, 0x739184);
+            grid = new THREE.GridHelper(gridSpan, Math.round(gridSpan / 50), 0x94a3b8, 0x94a3b8);
             grid.position.set(campusCenter.x, -0.3, campusCenter.z);
             grid.material.transparent = true;
             grid.material.opacity = 0.2;
@@ -1074,7 +1104,7 @@
             measurement = new THREE.Group();
             scene.add(measurement);
             outlineMaterial = new THREE.LineBasicMaterial({ color: 0x624f3e, transparent: true, opacity: 0.25, depthWrite: false });
-            selectionMaterial = new THREE.LineBasicMaterial({ color: 0x037360, depthWrite: false });
+            selectionMaterial = new THREE.LineBasicMaterial({ color: 0x003087, depthWrite: false });
             initSharedMaterials();
             observer = new ResizeObserver(resize); observer.observe(stage); resize();
             await loadCampus(currentCampusId);
@@ -1137,7 +1167,7 @@
         setSelection(searchMatches[index].id); focusSelected();
     }
 
-    searchInput.addEventListener("focus", function () { showSearch(searchInput.value); });
+    searchInput.addEventListener("focus", function () { closePopovers(); showSearch(searchInput.value); });
     searchInput.addEventListener("input", function () { showSearch(searchInput.value); });
     searchToggle.addEventListener("click", function () { if (searchOptions.hidden) { searchInput.focus(); showSearch(""); } else closeSearch(); });
     document.addEventListener("pointerdown", function (event) { if (!searchForm.contains(event.target)) closeSearch(); });

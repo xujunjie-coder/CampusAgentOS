@@ -1,364 +1,223 @@
-/**
- * sentiment.js —— 智能舆情预警台（成员 C）
- *
- * 后端契约（成员 B/A 已实现，前端只消费）：
- *   GET  /admin/sentiment             服务端渲染首屏 reviews
- *   POST /admin/sentiment             触发 review_pending()，返回本批结果
- *   WS   /ws/admin/sentiment          每 3 秒推送 {"reviews":[...]}，数据变化时才推
- *   GET  /api/stats/snapshot          风险走势与等级计数（与报表同源）
- *
- * 前端职责：等级筛选、高风险高亮/声音/桌面通知、断线重连、首屏不被 WS 覆盖成空。
- */
+/** Opinion workspace: latest-100 result scope, explicit analysis actions and live updates. */
 (function () {
     'use strict';
-
-    var C = window.Console;
-    var LABELS = { high: '高风险', watch: '关注', normal: '常规', error: '待重试' };
-    var state = {
-        ws: null, reviews: null, filter: '', qqOnly:false, sound: localStorage.getItem('ck_sentiment_sound') === '1',
-        notify: false, knownHigh: {}, retry: 0, firstPush: true
-    };
-
+    var C = window.Console, K = window.ChartKit;
+    var LABELS = {high: '高风险', watch: '关注', normal: '常规', error: '待重试'};
+    var COLORS = {high: '#c41230', watch: '#d97706', normal: '#16baaa', error: '#64748b'};
+    var state = {rows: [], level: '', qqOnly: false, expanded: new Set(), ws: null, retryTimer: null,
+        retries: 0, closing: false, knownHigh: new Set(), firstPush: true, sound: false, notify: false,
+        notifyRequest: 0, analyzing: false, trendRequest: 0, trendTimer: null, hasTrend: false};
     function id(name) { return document.getElementById(name); }
-
-    /* ---------------- 声音 / 通知 ---------------- */
+    function each(selector, fn) { Array.prototype.forEach.call(document.querySelectorAll(selector), fn); }
+    function safeUrl(value) {
+        if (!value) { return ''; }
+        try { var u = new URL(value, location.href); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (_) { return ''; }
+    }
+    function readInitial() {
+        return Array.prototype.map.call(id('riskStream').querySelectorAll('[data-id]'), function (el) {
+            return {id: el.dataset.id, level: el.dataset.level, source_name: el.dataset.source, reviewed_at: el.dataset.time,
+                url: el.dataset.url, title: el.querySelector('h3').textContent,
+                reason: el.querySelector('.sentiment-full-reason').textContent,
+                evidence: el.querySelector('blockquote') ? el.querySelector('blockquote').textContent : ''};
+        });
+    }
+    function rowHtml(r) {
+        var key = String(r.id), level = r.level, title = r.title || '（无标题）', url = safeUrl(r.url);
+        return '<article class="sentiment-row" data-id="' + C.esc(key) + '" data-level="' + C.esc(level) + '">' +
+            '<span class="sentiment-badge ' + level + '">' + LABELS[level] + '</span><div class="sentiment-row-main">' +
+            '<h3>' + C.esc(title) + '</h3><p class="sentiment-meta">' + C.esc(r.source_name || '未知信源') + ' · ' + C.esc(C.fmtTime(r.reviewed_at)) + '</p>' +
+            '<p class="sentiment-excerpt">' + C.esc(r.reason || '暂无分析说明') + '</p>' +
+            '<details class="sentiment-detail"' + (state.expanded.has(key) ? ' open' : '') + '><summary>' + (level === 'error' ? '查看失败原因' : '查看分析') + '</summary>' +
+            '<div class="sentiment-detail-content"><h4>' + (level === 'error' ? '失败原因' : '分析说明') + '</h4><p class="sentiment-full-reason">' + C.esc(r.reason || '暂无分析说明') + '</p>' +
+            (r.evidence ? '<h4>原文依据</h4><blockquote>' + C.esc(r.evidence) + '</blockquote>' : '') + '</div></details></div>' +
+            (url ? '<a class="sentiment-original" href="' + C.esc(url) + '" title="打开原文：' + C.esc(title) + '" target="_blank" rel="noopener noreferrer">原文 ↗</a>' : '') + '</article>';
+    }
+    function render() {
+        var sourceRows = state.rows.filter(function (r) { return !state.qqOnly || (r.source_name || '').indexOf('QQ频道 · ') === 0; });
+        var counts = {all: sourceRows.length, high: 0, watch: 0, normal: 0, error: 0};
+        sourceRows.forEach(function (r) { if (r.level in LABELS) { counts[r.level]++; } });
+        each('[data-count]', function (el) { el.textContent = counts[el.dataset.count]; });
+        each('#levelFilter button', function (btn) {
+            var selected = btn.dataset.level === state.level;
+            btn.classList.toggle('is-active', selected); btn.setAttribute('aria-pressed', String(selected));
+        });
+        id('totalCount').textContent = state.rows.length;
+        id('listScope').textContent = (state.qqOnly ? '仅 QQ 频道 · ' : '最新 ') + sourceRows.length + ' 条 · 最多 100 条';
+        var visible = sourceRows.filter(function (r) { return !state.level || r.level === state.level; });
+        var box = id('riskStream'), scroll = box.scrollTop, focused = document.activeElement;
+        var focusRow = focused && focused.closest('.sentiment-row');
+        var focusId = focusRow && focusRow.dataset.id;
+        var focusSelector = focused && focused.matches('summary') ? 'summary' : '.sentiment-original';
+        box.innerHTML = visible.map(rowHtml).join('') || '<div class="sentiment-empty">' +
+            (state.level || state.qqOnly ? '当前筛选下暂无记录' : '暂无分析记录，可先<a href="/collect">去采集</a>。') + '</div>';
+        box.scrollTop = scroll;
+        if (focusId) {
+            Array.prototype.some.call(box.querySelectorAll('[data-id]'), function (el) {
+                if (el.dataset.id === focusId) { var link = el.querySelector(focusSelector); if (link) { link.focus({preventScroll: true}); } return true; } return false;
+            });
+        }
+    }
     function beep() {
         try {
-            var Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) { return; }
-            var ctx = new Ctx();
-            var osc = ctx.createOscillator();
-            var gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = 880;
-            gain.gain.value = 0.12;
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start();
-            setTimeout(function () { osc.stop(); ctx.close(); }, 260);
-        } catch (err) { /* 浏览器策略限制时静默 */ }
+            var Audio = window.AudioContext || window.webkitAudioContext;
+            if (!Audio) { return; }
+            var ctx = new Audio(), osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.frequency.value = 880; gain.gain.value = 0.12; osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(); setTimeout(function () { osc.stop(); ctx.close(); }, 260);
+        } catch (_) { /* Browser audio policy may require a user gesture. */ }
     }
-
-    function setSound(on) {
-        state.sound = !!on;
-        localStorage.setItem('ck_sentiment_sound', on ? '1' : '0');
-        var el = id('soundToggle');
-        el.classList.toggle('is-on', on);
-        el.innerHTML = '<i class="fas fa-' + (on ? 'volume-up' : 'volume-mute') + '"></i> 声音提醒';
-        if (on) { beep(); }
+    function setSound(on, preview) {
+        state.sound = on;
+        try { localStorage.setItem('ck_sentiment_sound', on ? '1' : '0'); } catch (_) {}
+        id('soundToggle').setAttribute('aria-pressed', String(on));
+        id('soundToggle').querySelector('span').textContent = on ? '开启' : '关闭';
+        if (on && preview) { beep(); }
     }
-
-    function setNotify(on) {
-        state.notify = !!on;
-        var el = id('notifyToggle');
-        el.classList.toggle('is-on', on);
-        el.innerHTML = '<i class="fas fa-' + (on ? 'bell' : 'bell-slash') + '"></i> 桌面通知';
-        if (on && window.Notification && Notification.permission === 'default') {
-            Notification.requestPermission().then(function (perm) {
-                if (perm !== 'granted') { setNotify(false); C.toast('桌面通知未授权', 'error'); }
-            });
-        }
-        if (on && window.Notification && Notification.permission === 'denied') {
-            setNotify(false);
-            C.toast('浏览器已拒绝通知权限', 'error');
-        }
+    function notifyState(on, message) {
+        state.notify = on; id('notifyToggle').setAttribute('aria-pressed', String(on));
+        id('notifyToggle').querySelector('span').textContent = on ? '开启' : '关闭';
+        id('notifyStatus').textContent = message || '仅在新增高风险线索时提醒';
     }
-
-    /* ---------------- 列表渲染 ---------------- */
-    function rowHtml(r) {
-        var level = r.level || 'normal';
-        var title = r.url
-            ? '<a href="' + C.esc(r.url) + '" target="_blank" rel="noopener">' + C.esc(r.title || '（无标题）') + '</a>'
-            : C.esc(r.title || '（无标题）');
-        return '<div class="ck-stream-row' + (level === 'high' ? ' is-high' : '') +
-            '" data-level="' + C.esc(level) + '" data-source="' + C.esc(r.source_name || '') + '" data-id="' + C.esc(r.id) + '">' +
-            '<div class="ck-stream-main">' +
-            '<div class="ck-stream-title">' + title + '</div>' +
-            '<div class="ck-stream-meta">' +
-            '<span class="ck-badge ' + C.esc(level) + '">' + C.esc(LABELS[level] || level) + '</span>' +
-            '<span><i class="fas fa-rss"></i> ' + C.esc(r.source_name || '未知信源') + '</span>' +
-            '<span><i class="fas fa-clock"></i> ' + C.esc(C.fmtTime(r.reviewed_at)) + '</span>' +
-            '</div>' +
-            (r.reason ? '<div class="ck-stream-reason">' + C.esc(r.reason) +
-                (r.evidence ? '<details class="sentiment-evidence"><summary>原文依据</summary><blockquote>' + C.esc(r.evidence) + '</blockquote></details>' : '') + '</div>' : '') +
-            '</div>' +
-            '</div>';
+    function toggleNotify() {
+        var request = ++state.notifyRequest;
+        if (state.notify) { notifyState(false); return; }
+        if (!window.Notification) { notifyState(false, '当前浏览器不支持桌面通知'); return; }
+        if (Notification.permission === 'denied') { notifyState(false, '浏览器已拒绝通知权限，请在站点设置中调整'); return; }
+        if (Notification.permission === 'granted') { notifyState(true); return; }
+        id('notifyToggle').disabled = true;
+        Promise.resolve().then(function () { return Notification.requestPermission(); }).then(function (permission) {
+            if (request === state.notifyRequest) { notifyState(permission === 'granted', permission === 'granted' ? '' : '桌面通知未授权'); }
+        }).catch(function () { notifyState(false, '申请通知权限失败，请重试'); }).finally(function () { id('notifyToggle').disabled = false; });
     }
-
-    function domRows() {
-        var box = id('riskStream');
-        return box ? Array.prototype.slice.call(box.querySelectorAll('.ck-stream-row')) : [];
-    }
-
-    function countsFromDom() {
-        var counts = { high: 0, watch: 0, normal: 0, error: 0 };
-        domRows().forEach(function (row) {
-            if (state.qqOnly && (row.getAttribute('data-source') || '').indexOf('QQ频道 · ') !== 0) return;
-            var lv = row.getAttribute('data-level');
-            counts[lv] = (counts[lv] || 0) + 1;
-        });
-        return counts;
-    }
-
-    function applyCounts(counts, total) {
-        id('kpiHigh').innerHTML = C.fmtNum(counts.high || 0) + '<small>条</small>';
-        id('kpiWatch').innerHTML = C.fmtNum(counts.watch || 0) + '<small>条</small>';
-        id('kpiNormal').innerHTML = C.fmtNum(counts.normal || 0) + '<small>条</small>';
-        id('kpiError').innerHTML = C.fmtNum(counts.error || 0) + '<small>条</small>';
-        id('totalCount').textContent = total;
-        var warning = id('reviewWarning');
-        var failed = counts.error || 0;
-        warning.hidden = !failed;
-        warning.textContent = failed
-            ? '点击「开始分析」重试'
-            : '';
-    }
-
-    function renderList() {
-        var box = id('riskStream');
-        // WS 还没推第一帧时，直接对服务端渲染的行做显隐：点筛选立刻见效，不会把整页清空
-        if (state.reviews === null) {
-            var shown = 0;
-            domRows().forEach(function (row) {
-                var hit = (!state.filter || row.getAttribute('data-level') === state.filter) &&
-                    (!state.qqOnly || (row.getAttribute('data-source') || '').indexOf('QQ频道 · ') === 0);
-                row.style.display = hit ? '' : 'none';
-                if (hit) { shown += 1; }
-            });
-            var placeholder = box.querySelector('.ck-dom-empty');
-            if (!shown) {
-                if (!placeholder) {
-                    placeholder = document.createElement('div');
-                    placeholder.className = 'ck-dom-empty';
-                    placeholder.style.cssText = 'padding:32px;text-align:center;color:#9aa4b2;';
-                    box.appendChild(placeholder);
-                }
-                placeholder.textContent = state.filter ? '该等级下暂无记录' : '暂无风险分析记录';
-            } else if (placeholder) {
-                placeholder.parentNode.removeChild(placeholder);
-            }
-            return;
-        }
-        var rows = state.reviews.filter(function (r) {
-            return (!state.filter || r.level === state.filter) &&
-                (!state.qqOnly || (r.source_name || '').indexOf('QQ频道 · ') === 0);
-        });
-        if (!rows.length) {
-            box.innerHTML = '<div style="padding:32px;text-align:center;color:#9aa4b2;">' +
-                (state.filter ? '该等级下暂无记录' : '暂无风险分析记录') + '</div>';
-            return;
-        }
-        box.innerHTML = rows.map(rowHtml).join('');
-    }
-
-    function updateCounts() {
-        if (state.reviews === null) {
-            var counts=countsFromDom();
-            applyCounts(counts,Object.keys(counts).reduce(function(n,key){return n+counts[key];},0));
-            return;
-        }
-        var counts = { high: 0, watch: 0, normal: 0, error: 0 };
-        var rows=state.reviews.filter(function(r){return !state.qqOnly || (r.source_name || '').indexOf('QQ频道 · ')===0;});
-        rows.forEach(function (r) { counts[r.level] = (counts[r.level] || 0) + 1; });
-        applyCounts(counts, rows.length);
-    }
-
-    /* ---------------- 新高风险提醒 ---------------- */
-    function detectNewHigh(rows) {
-        var newOnes = [];
-        rows.forEach(function (r) {
-            if (r.level !== 'high') { return; }
-            if (!state.knownHigh[r.id]) {
-                state.knownHigh[r.id] = true;
-                if (!state.firstPush) { newOnes.push(r); }
-            }
-        });
-        if (!newOnes.length) { return; }
+    function detectHigh(rows) {
+        var fresh = rows.filter(function (r) { return r.level === 'high' && !state.knownHigh.has(String(r.id)); });
+        rows.forEach(function (r) { if (r.level === 'high') { state.knownHigh.add(String(r.id)); } });
+        if (state.firstPush || !fresh.length) { state.firstPush = false; return; }
         if (state.sound) { beep(); }
-        var top = newOnes[0];
-        C.toast('新增 ' + newOnes.length + ' 条高风险线索：' + (top.title || '').slice(0, 28), 'error');
+        // Keep untrusted titles out of layer.msg's HTML sink.
+        C.toast('新增 ' + fresh.length + ' 条高风险线索，请核验原文');
         if (state.notify && window.Notification && Notification.permission === 'granted') {
-            try {
-                new Notification('智能舆情 · 高风险预警', {
-                    body: newOnes.length + ' 条新线索，最新：' + (top.title || ''),
-                    tag: 'gov-risk-' + top.id
-                });
-            } catch (err) { /* ignore */ }
+            try { new Notification('智能舆情 · 高风险线索', {body: fresh.length + ' 条新线索，最新：' + (fresh[0].title || ''), tag: 'campus-risk-' + fresh[0].id}); } catch (_) {}
         }
-        var box = id('riskStream');
-        var first = box.querySelector('.ck-stream-row');
-        if (first) { first.classList.add('is-new'); }
+        var ids = new Set(fresh.map(function (r) { return String(r.id); }));
+        each('#riskStream [data-id]', function (el) { if (ids.has(el.dataset.id)) { el.classList.add('is-new'); } });
     }
-
-    /* ---------------- WS ---------------- */
-    function setWsFlag(on, text) {
-        id('wsFlag').classList.toggle('is-on', !!on);
-        id('wsText').textContent = text;
+    function qqCounts(data) {
+        if (!data) { return; }
+        id('qqTotal').textContent = C.fmtNum(data.total || 0); id('qqPending').textContent = C.fmtNum(data.pending || 0); id('qqError').textContent = C.fmtNum(data.error || 0);
     }
-
+    function wsStatus(connected, text, reconnect) {
+        id('wsFlag').classList.toggle('is-on', connected); id('wsText').textContent = text; id('btnReload').hidden = !reconnect;
+    }
     function connect() {
-        if (state.ws) { try { state.ws.close(); } catch (e) {} }
-        var scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
-        var ws = new WebSocket(scheme + location.host + '/ws/admin/sentiment');
+        clearTimeout(state.retryTimer); state.retryTimer = null;
+        var old = state.ws; state.ws = null;
+        if (old) { old.close(); }
+        if (state.closing) { return; }
+        wsStatus(false, '连接中', false);
+        var ws;
+        try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/admin/sentiment'); }
+        catch (_) { wsStatus(false, '连接失败，请重连', true); return; }
         state.ws = ws;
-        ws.onopen = function () {
-            state.retry = 0;
-            setWsFlag(true, '实时推送中');
-        };
-        ws.onmessage = function (e) {
+        ws.onopen = function () { if (state.ws === ws) { state.retries = 0; wsStatus(true, '已连接，等待数据', false); } };
+        ws.onmessage = function (event) {
+            if (state.ws !== ws) { return; }
             var payload;
-            try { payload = JSON.parse(e.data); } catch (err) { return; }
-            if (!payload || !Array.isArray(payload.reviews)) { return; }
-            state.reviews = payload.reviews;
-            updateQQCounts(payload.qq_status);
-            updateCounts();
-            renderList();
-            detectNewHigh(payload.reviews);
-            state.firstPush = false;
+            try { payload = JSON.parse(event.data); } catch (_) { wsStatus(false, '推送数据无效，保留上次结果', true); return; }
+            if (!payload || !Array.isArray(payload.reviews) || !payload.reviews.every(function (r) { return r && r.id != null && Object.prototype.hasOwnProperty.call(LABELS, r.level); })) {
+                wsStatus(false, '推送数据无效，保留上次结果', true); return;
+            }
+            state.rows = payload.reviews.slice(0, 100);
+            var ids = new Set(state.rows.map(function (r) {return String(r.id);}));
+            state.expanded.forEach(function (key) {if (!ids.has(key)) {state.expanded.delete(key);}});
+            qqCounts(payload.qq_status); render(); detectHigh(state.rows); wsStatus(true, '实时连接正常', false);
+            clearTimeout(state.trendTimer); state.trendTimer = setTimeout(loadTrend, 300);
         };
+        ws.onerror = function () { if (state.ws === ws) { wsStatus(false, '连接异常，等待重连', true); } };
         ws.onclose = function () {
-            setWsFlag(false, '连接已断开');
-            if (state.retry < 8) {
-                state.retry += 1;
-                setTimeout(connect, 2500);
-            }
+            if (state.ws !== ws || state.closing) { return; }
+            if (state.retries < 8) {
+                state.retries++; wsStatus(false, '连接已断开，自动重试中', true);
+                state.retryTimer = setTimeout(connect, 2500);
+            } else { wsStatus(false, '连接已断开，请手动重连', true); }
         };
-        ws.onerror = function () { setWsFlag(false, '连接异常，重试中'); };
     }
-
-    /* ---------------- 风险走势 ---------------- */
-    function renderTrend(rt) {
-        var RISK_COLORS = { high: '#e5544b', watch: '#f0a83a', normal: '#23b26d', error: '#7c879c' };
-        var data = rt || { dates: [], series: [] };
-        window.ChartKit.renderBar('#chartRiskTrend', {
-            categories: (data.dates || []).map(function (d) { return (d || '').slice(5); }),
-            series: (data.series || []).map(function (s) {
-                return { name: s.label, data: s.data, color: RISK_COLORS[s.key] || '#8a7bf0' };
-            }),
-            stack: true, legend: true, barMaxWidth: 20, empty: '近 7 日暂无风险记录'
-        });
-    }
-
-    function loadSnapshot() {
-        C.api('GET', '/api/stats/snapshot?days=7').then(function (res) {
-            var snap = res.snapshot || {};
-            renderTrend(snap.risk_trend);
-            // 首屏若 WS 还没推第一帧，先用快照里的等级计数填 KPI（页面无服务端行时才用）
-            if (state.reviews === null && !domRows().length) {
-                var byRisk = snap.by_risk || [];
-                var map = {};
-                byRisk.forEach(function (r) { map[r.level] = r.count; });
-                id('kpiHigh').innerHTML = C.fmtNum(map.high || 0) + '<small>条</small>';
-                id('kpiWatch').innerHTML = C.fmtNum(map.watch || 0) + '<small>条</small>';
-                id('kpiNormal').innerHTML = C.fmtNum(map.normal || 0) + '<small>条</small>';
-                id('kpiError').innerHTML = C.fmtNum(map.error || 0) + '<small>条</small>';
+    function loadTrend() {
+        var request = ++state.trendRequest;
+        id('trendStatus').textContent = state.hasTrend ? '正在更新…' : '正在加载…'; id('btnTrendRetry').hidden = true;
+        return C.api('GET', '/api/stats/snapshot?days=7').then(function (res) {
+            if (request !== state.trendRequest) { return; }
+            var snap = res.snapshot;
+            if (!snap || !snap.risk_trend) { throw new Error('缺少走势数据'); }
+            var rt = snap.risk_trend;
+            K.dispose('#chartRiskTrend'); K.clearEmpty('#chartRiskTrend');
+            var hasValues = (rt.series || []).some(function (s) { return (s.data || []).some(function (v) {return v > 0;}); });
+            if (!hasValues) { K.empty('#chartRiskTrend', '近 7 日暂无分析记录'); }
+            else {
+                K.renderBar('#chartRiskTrend', {categories: (rt.dates || []).map(function (d) {return d.slice(5);}),
+                    series: (rt.series || []).map(function (s) {return {name: s.label, data: s.data, color: COLORS[s.key]};}), stack: true, legend: true, barMaxWidth: 24});
+                var inst = K.init('#chartRiskTrend');
+                if (inst) { inst.setOption({animation: false, grid: {left: 36, right: 12, top: 44, bottom: 32},
+                    legend: {left: 'center', right: 'auto', top: 0, itemWidth: 8, itemGap: 8, textStyle: {fontSize: 11}}, yAxis: {minInterval: 1}}); }
             }
-        }).catch(function (err) {
-            console.warn('风险快照加载失败', err);
+            state.hasTrend = true; id('trendStatus').textContent = '数据更新 ' + (snap.generated_at || '—');
+        }).catch(function () {
+            if (request !== state.trendRequest) { return; }
+            id('trendStatus').textContent = state.hasTrend ? '走势更新失败，保留上次数据' : '走势加载失败';
+            id('btnTrendRetry').hidden = false;
+            if (!state.hasTrend) { K.empty('#chartRiskTrend', '走势暂不可用'); }
         });
     }
-
-    /* ---------------- 绑定 ---------------- */
-    function updateQQCounts(counts) {
-        if (!counts || !id('qqReviewCounts')) return;
-        id('qqReviewCounts').textContent=(counts.total || 0)+' 篇 · '+(counts.pending || 0)+
-            ' 待分析 · '+(counts.error || 0)+' 待重试';
+    function feedback(text, failed) {
+        id('analysisStatus').hidden = !text; id('analysisStatus').textContent = text;
+        id('analysisStatus').classList.toggle('is-error', !!failed);
     }
-    function bind() {
-        function selectLevel(level) {
-            state.filter=level;
-            C.tabSwitch(id('levelFilter'),'data-level',level);
-            document.querySelectorAll('.sentiment-page [data-filter]').forEach(function(card){
-                var active=card.getAttribute('data-filter')===level;
-                card.classList.toggle('is-selected',active);card.setAttribute('aria-pressed',String(active));
-            });
-            renderList();
-        }
-        document.querySelectorAll('.sentiment-page [data-filter]').forEach(function(card){
-            card.addEventListener('click',function(){selectLevel(card.getAttribute('data-filter'));});
-            card.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click();}});
-        });
-        if(id('qqOnlyFilter')) id('qqOnlyFilter').addEventListener('change',function(){
-            state.qqOnly=this.checked;updateCounts();renderList();
-        });
-        var qqButton=id('btnReviewQQ');
-        if (qqButton) qqButton.addEventListener('click',function(){
-            qqButton.disabled=true;
-            id('qqReviewStatus').textContent='正在分析频道帖子，完成后自动更新…';
-            C.api('POST','/admin/sentiment',{action:'qq'}).then(function(res){
-                updateQQCounts(res.qq_status);
-                id('qqReviewStatus').textContent=res.busy ? '已有分析正在运行，请稍后重试。' :
-                    '本次分析 '+res.result.processed+' 篇，'+res.result.failed+' 篇待重试。';
-                loadSnapshot();
-            }).catch(function(){id('qqReviewStatus').textContent='分析请求失败，请重试。';})
-              .finally(function(){qqButton.disabled=false;});
-        });
-        Array.prototype.forEach.call(id('levelFilter').querySelectorAll('button'), function (btn) {
-            btn.addEventListener('click', function () {
-                selectLevel(btn.getAttribute('data-level') || '');
-            });
-        });
-        id('soundToggle').addEventListener('click', function () { setSound(!state.sound); });
-        id('notifyToggle').addEventListener('click', function () { setNotify(!state.notify); });
-        id('btnReload').addEventListener('click', function () {
-            state.retry = 0;
-            connect();
-            loadSnapshot();
-            C.toast('已重新连接推送', 'ok');
-        });
-        var form = id('reviewForm');
-        if (form) {
-            form.addEventListener('submit', function (event) {
-                event.preventDefault();
-                var btn = id('btnReview');
-                if (btn.disabled) { return; }
-                var label = btn.innerHTML;
-                var started = Date.now();
-                function updateButton() {
-                    var seconds = Math.floor((Date.now() - started) / 1000);
-                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在分析 · ' + seconds + ' 秒';
-                }
-                btn.disabled = true;
-                btn.classList.add('layui-btn-disabled');
-                updateButton();
-                var timer = setInterval(updateButton, 1000);
-                C.api('POST', form.action, {}).then(function (res) {
-                    if (res.busy) {
-                        C.toast('已有一批手动分析正在运行', 'ok');
-                    } else if (!res.result.processed) {
-                        C.toast('暂无可分析条目，正在分析的条目会自动更新', 'ok');
-                    } else {
-                        var result = res.result;
-                        C.toast('本次处理 ' + result.processed + ' 条，' + result.failed + ' 条待重试',
-                            result.failed ? 'error' : 'ok');
-                    }
-                    loadSnapshot();
-                }).catch(function () {
-                    C.toast('分析请求失败，请重试', 'error');
-                }).finally(function () {
-                    clearInterval(timer);
-                    btn.disabled = false;
-                    btn.classList.remove('layui-btn-disabled');
-                    btn.innerHTML = label;
-                });
-            });
-        }
-        window.addEventListener('beforeunload', function () {
-            if (state.ws) { state.ws.close(); }
+    function analyze(channel) {
+        if (state.analyzing) { return; }
+        state.analyzing = true; id('analysisMenu').open = false;
+        id('btnReview').disabled = id('btnReviewQQ').disabled = true;
+        var started = Date.now(), scope = channel ? 'QQ 频道' : '待处理采集条目';
+        function progress() { feedback('正在分析' + scope + ' · ' + Math.floor((Date.now() - started) / 1000) + ' 秒，完成后更新结果。'); }
+        progress(); var timer = setInterval(progress, 1000);
+        return C.api('POST', '/admin/sentiment', channel ? {action: 'qq'} : {}).then(function (res) {
+            if (res.busy) { feedback('已有分析正在运行，请稍后重试。'); }
+            else {
+                var result = res.result;
+                if (!result || typeof result.processed !== 'number' || typeof result.failed !== 'number') { throw new Error('返回数据无效'); }
+                feedback(result.processed || result.failed ? '本次处理 ' + result.processed + ' 条，' + result.failed + ' 条待重试。' : '暂无可分析条目。', !!result.failed);
+            }
+            qqCounts(res.qq_status); loadTrend();
+            if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { state.retries = 0; connect(); }
+        }).catch(function (err) { feedback('分析请求失败：' + err.message + '。请重试。', true); }).finally(function () {
+            clearInterval(timer); state.analyzing = false; id('btnReview').disabled = id('btnReviewQQ').disabled = false;
         });
     }
-
     function boot() {
-        setSound(state.sound);
-        updateCounts();
-        bind();
-        loadSnapshot();
-        connect();
+        state.rows = readInitial();
+        try { state.sound = localStorage.getItem('ck_sentiment_sound') === '1'; } catch (_) {}
+        setSound(state.sound, false); render();
+        state.rows.forEach(function (r) { if (r.level === 'high') { state.knownHigh.add(String(r.id)); } });
+        id('riskStream').addEventListener('toggle', function (event) {
+            var detail = event.target;
+            if (!detail.matches('.sentiment-detail') || !detail.isConnected) { return; }
+            var key = detail.closest('[data-id]').dataset.id;
+            if (detail.open) { state.expanded.add(key); } else { state.expanded.delete(key); }
+        }, true);
+        each('#levelFilter button', function (btn) { btn.addEventListener('click', function () {state.level = btn.dataset.level; render(); id('riskStream').scrollTop = 0;}); });
+        id('sourceFilter').addEventListener('change', function () {state.qqOnly = this.value === 'qq'; render(); id('riskStream').scrollTop = 0;});
+        id('reviewForm').addEventListener('submit', function (event) {event.preventDefault(); analyze(false);});
+        id('btnReviewQQ').addEventListener('click', function () {analyze(true);});
+        id('soundToggle').addEventListener('click', function () {setSound(!state.sound, true);});
+        id('notifyToggle').addEventListener('click', toggleNotify);
+        id('btnReload').addEventListener('click', function () {state.retries = 0; connect(); loadTrend();});
+        id('btnTrendRetry').addEventListener('click', loadTrend);
+        each('.sentiment-menu', function (menu) {
+            menu.addEventListener('toggle', function () {if (menu.open) {each('.sentiment-menu', function (other) {if (other !== menu) {other.open = false;}});}});
+        });
+        document.addEventListener('click', function (event) {each('.sentiment-menu[open]', function (menu) {if (!menu.contains(event.target)) {menu.open = false;}});});
+        document.addEventListener('keydown', function (event) {if (event.key === 'Escape') {each('.sentiment-menu[open]', function (menu) {menu.open = false;menu.querySelector('summary').focus();});}});
+        window.addEventListener('beforeunload', function () {state.closing = true;clearTimeout(state.retryTimer);clearTimeout(state.trendTimer);if (state.ws) {state.ws.close();}});
+        loadTrend(); connect();
     }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', boot);
-    } else {
-        boot();
-    }
+    if (document.readyState === 'loading') {document.addEventListener('DOMContentLoaded', boot);} else {boot();}
 })();

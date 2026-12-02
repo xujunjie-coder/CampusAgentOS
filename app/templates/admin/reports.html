@@ -1,139 +1,34 @@
-{# 统计报表（/admin/reports）：任务二"统计报表"——分板块统计 + 自选图例 + 实时推送 + PNG 导出
-   数据：GET /api/stats/snapshot?days=N（首屏）/ GET /api/stats/stream?interval=15（实时开关）。
-   图表：ChartKit + ECharts，主题与后台亮色一致；每个分区可单独导出 PNG。 #}
 {% extends "base.html" %}
-
-{% block admin_styles %}
-<link rel='stylesheet' href='/static/css/console.css?v=20261119a'>
-{% end %}
-
+{% block admin_styles %}<link rel="stylesheet" href="/static/css/reports.css?v=20261202a">{% end %}
 {% block admin_content %}
-<div class="ck-report">
-    <!-- 功能区 -->
-    <div class="layui-form admin-toolbar">
-        <span class="ck-seg" id="rangeSeg">
-            <button type="button" data-days="7">近 7 日</button>
-            <button type="button" data-days="14" class="is-active">近 14 日</button>
-            <button type="button" data-days="30">近 30 日</button>
-            <button type="button" data-days="90">近 90 日</button>
-        </span>
-        <button type="button" class="layui-btn layui-btn-primary" id="btnRefresh"><i class="fas fa-sync-alt"></i> 刷新</button>
-        <label class="ck-live" style="cursor:pointer;gap:8px;">
-            <input type="checkbox" id="liveSwitch" style="accent-color:#003087;">
-            <span>实时推送（15 秒）</span>
-        </label>
-        <span class="ck-live" id="liveFlag"><i></i><span id="liveText">轮询模式</span></span>
-        <button type="button" class="layui-btn layui-btn-primary" id="btnExportAll"><i class="fas fa-download"></i> 导出全部 PNG</button>
-        <span class="admin-toolbar-count">数据生成 <b id="genTime">-</b></span>
-    </div>
-
-    <!-- KPI 区（bootstrap 栅格：大屏 6 列 / 中屏 3 列 / 手机 2 列） -->
-    <div class="row g-3">
-        <div class="col-6 col-md-4 col-xl-2"><div class="ck-kpi"><div class="ck-kpi-k">采集总量</div><div class="ck-kpi-v" id="kpiCollect">0<small>条</small></div><div class="ck-kpi-sub" id="kpiCollectSub">今日 0</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="ck-kpi"><div class="ck-kpi-k">今日新增</div><div class="ck-kpi-v" id="kpiToday">0<small>条</small></div><div class="ck-kpi-sub">采集链路当日增量</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="ck-kpi"><div class="ck-kpi-k">数仓正文</div><div class="ck-kpi-v" id="kpiWarehouse">0<small>篇</small></div><div class="ck-kpi-sub" id="kpiWarehouseSub">深采入库</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="ck-kpi" data-tone="risk"><div class="ck-kpi-k">高风险线索</div><div class="ck-kpi-v" id="kpiRisk">0<small>条</small></div><div class="ck-kpi-sub" id="kpiRiskSub">关注 0</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="ck-kpi" data-tone="info"><div class="ck-kpi-k">模型调用</div><div class="ck-kpi-v" id="kpiCalls">0<small>次</small></div><div class="ck-kpi-sub" id="kpiTokenSub">Token 0</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="ck-kpi"><div class="ck-kpi-k">活跃会话</div><div class="ck-kpi-v" id="kpiActive">0<small>个</small></div><div class="ck-kpi-sub" id="kpiUserSub">用户 0</div></div></div>
-    </div>
-
-    <!-- 图表区 -->
-    <div class="row g-3" style="margin-top:12px;">
-        <div class="col-xl-8">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-chart-area"></i>
-                    <span class="ck-panel-title">采集 / 对话 / Token 趋势</span>
-                    <div class="ck-legend-picker" id="trendLegend"></div>
-                    <div class="ck-panel-tools">
-                        <button type="button" class="layui-btn layui-btn-primary layui-btn-xs" data-export="trend"><i class="fas fa-image"></i> PNG</button>
-                    </div>
-                </div>
-                <div class="ck-panel-body"><div class="ck-chart ck-chart-lg" id="chartTrend"></div></div>
-            </div>
-        </div>
-        <div class="col-xl-4">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <span class="ck-panel-title">风险等级构成</span>
-                    <div class="ck-panel-tools">
-                        <button type="button" class="layui-btn layui-btn-primary layui-btn-xs" data-export="risk"><i class="fas fa-image"></i> PNG</button>
-                    </div>
-                </div>
-                <div class="ck-panel-body"><div class="ck-chart ck-chart-lg" id="chartRisk"></div></div>
-            </div>
-        </div>
-        <div class="col-xl-6">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-rss"></i>
-                    <span class="ck-panel-title">信源采集分布</span>
-                    <div class="ck-panel-tools">
-                        <span class="ck-seg" id="sourceType">
-                            <button type="button" data-type="rank" class="is-active">排行</button>
-                            <button type="button" data-type="pie">占比</button>
-                        </span>
-                        <button type="button" class="layui-btn layui-btn-primary layui-btn-xs" data-export="source"><i class="fas fa-image"></i> PNG</button>
-                    </div>
-                </div>
-                <div class="ck-panel-body"><div class="ck-chart" id="chartSource"></div></div>
-            </div>
-        </div>
-        <div class="col-xl-6">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-wave-square"></i>
-                    <span class="ck-panel-title">近 7 日风险走势</span>
-                    <span class="ck-panel-sub">按等级堆叠</span>
-                    <div class="ck-panel-tools">
-                        <button type="button" class="layui-btn layui-btn-primary layui-btn-xs" data-export="risktrend"><i class="fas fa-image"></i> PNG</button>
-                    </div>
-                </div>
-                <div class="ck-panel-body"><div class="ck-chart" id="chartRiskTrend"></div></div>
-            </div>
-        </div>
-        <div class="col-xl-6">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-key"></i>
-                    <span class="ck-panel-title">采集热词 Top 16</span>
-                    <span class="ck-panel-sub">按采集关键词计数</span>
-                    <div class="ck-panel-tools">
-                        <button type="button" class="layui-btn layui-btn-primary layui-btn-xs" data-export="keywords"><i class="fas fa-image"></i> PNG</button>
-                    </div>
-                </div>
-                <div class="ck-panel-body"><div class="ck-chart" id="chartKeywords"></div></div>
-            </div>
-        </div>
-        <div class="col-xl-6">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-list-ul"></i>
-                    <span class="ck-panel-title">最新采集清单</span>
-                    <span class="ck-panel-sub">最近 10 条</span>
-                </div>
-                <div class="ck-panel-body" style="max-height:340px;overflow:auto;">
-                    <table class="ck-table">
-                        <thead><tr><th>标题</th><th>信源</th><th class="num">采集时间</th></tr></thead>
-                        <tbody id="latestBody"><tr><td colspan="3" style="color:#9aa4b2;">加载中…</td></tr></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="ck-note">
-        数据口径：采集条目来自 <code>collect_items</code>，对话来自 <code>messages</code>，Token 来自模型调用日志，
-        风险等级来自 <code>risk_reviews</code>（high / watch / normal / error 四类）。
-        报表为只读聚合，不写业务表；"实时推送"通过 SSE 接收服务端快照，断开后自动回到轮询。
-    </div>
+<div class="reports-page">
+ <div class="report-toolbar">
+  <span id="rangeLabel">趋势范围</span><div class="report-seg" id="rangeSeg" aria-label="趋势范围">
+  <button type="button" data-days="7" aria-pressed="false">近 7 日</button><button type="button" data-days="14" class="is-active" aria-pressed="true">近 14 日</button><button type="button" data-days="30" aria-pressed="false">近 30 日</button><button type="button" data-days="90" aria-pressed="false">近 90 日</button></div>
+  <button type="button" class="layui-btn layui-btn-primary" id="btnRefresh"><i class="fas fa-sync-alt" aria-hidden="true"></i> 刷新</button>
+  <label class="report-live"><input type="checkbox" id="liveSwitch"> 自动更新（15 秒）</label>
+  <details class="report-export" id="exportMenu"><summary class="layui-btn layui-btn-normal">导出图表 <i class="fas fa-angle-down" aria-hidden="true"></i></summary><div class="report-export-menu">
+  <button type="button" data-export="trend">运行趋势 PNG</button><button type="button" data-export="source">信源分布 PNG</button><button type="button" data-export="keywords">采集热词 PNG</button><button type="button" data-export="risk">风险构成 PNG</button><button type="button" data-export="risktrend">近 7 日风险走势 PNG</button><button type="button" id="btnExportAll">导出全部图表</button></div></details>
+ </div>
+ <div class="report-status-row"><span role="status" aria-live="polite"><span id="liveText">手动刷新</span> · 最后更新 <time id="genTime">—</time></span><details class="report-definition"><summary>数据口径</summary><p>趋势按所选范围展示；信源、热词、风险构成为累计统计，风险走势固定为近 7 日。采集、正文与调用为累计，活跃会话为当前值。自动更新采用服务端推送，连接中断后自动重试。</p></details></div>
+ <div id="reportError" class="report-error" role="alert" hidden></div>
+ <div class="report-tabs" role="tablist" aria-label="报表分类"><button type="button" id="tab-overview" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview">运行概览</button><button type="button" id="tab-collection" role="tab" aria-selected="false" aria-controls="panel-collection" tabindex="-1" data-tab="collection">采集分析</button><button type="button" id="tab-risk" role="tab" aria-selected="false" aria-controls="panel-risk" tabindex="-1" data-tab="risk">风险分析</button></div>
+ <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+  <div class="report-metrics"><h2>运行概况</h2><div class="report-metric-grid">
+  <div><span>采集总量</span><strong id="kpiCollect">—</strong><small id="kpiCollectSub">今日 —</small></div><div><span>数仓正文</span><strong id="kpiWarehouse">—</strong><small id="kpiWarehouseSub">失败 —</small></div><div><span>模型调用</span><strong id="kpiCalls">—</strong><small id="kpiTokenSub">Token —</small></div><div><span>当前活跃会话</span><strong id="kpiActive">—</strong><small id="kpiUserSub">用户 —</small></div></div></div>
+  <article class="report-panel"><header><h2>运行趋势</h2><div id="trendLegend" class="report-legend"></div></header><div id="chartTrend" class="report-chart report-chart-trend" role="img" aria-label="所选范围内采集、对话与模型用量趋势"></div></article>
+  <article class="report-panel"><header><h2>最新采集</h2><span>最近 10 条</span></header><div class="report-table-wrap"><table class="report-table"><thead><tr><th>标题</th><th>信源</th><th>采集时间</th></tr></thead><tbody id="latestBody"><tr><td colspan="3">加载中…</td></tr></tbody></table></div></article>
+  <p class="report-note">趋势按所选范围展示；采集、正文与调用为累计，活跃会话为当前值。</p>
+ </section>
+ <section id="panel-collection" role="tabpanel" aria-labelledby="tab-collection" hidden><p class="report-section-note">累计采集统计 · 不受概览趋势范围影响</p><div class="report-chart-grid">
+  <article class="report-panel"><header><h2>信源采集分布</h2><div class="report-seg" id="sourceType"><button type="button" data-type="rank" class="is-active" aria-pressed="true">排行</button><button type="button" data-type="pie" aria-pressed="false">占比</button></div></header><div id="chartSource" class="report-chart report-chart-tall" role="img" aria-label="累计信源采集分布"></div></article>
+  <article class="report-panel"><header><h2>采集热词 Top 16</h2><span>累计关键词计数</span></header><div id="chartKeywords" class="report-chart report-chart-tall" role="img" aria-label="累计采集热词前十六名"></div></article>
+ </div></section>
+ <section id="panel-risk" role="tabpanel" aria-labelledby="tab-risk" hidden>
+  <div class="report-metrics report-risk-metrics"><h2>风险概况</h2><div class="report-metric-grid"><div><span>高风险线索</span><strong id="kpiRisk">—</strong><small>累计初筛结果</small></div><div><span>关注线索</span><strong id="kpiWatch">—</strong><small>累计初筛结果</small></div></div><p>自动分析结果仅供排查参考，需人工核验。</p></div>
+  <div class="report-chart-grid report-risk-grid"><article class="report-panel"><header><h2>风险等级构成</h2><span>累计统计</span></header><div id="chartRisk" class="report-chart" role="img" aria-label="高风险、关注、常规与待重试的累计构成"></div></article><article class="report-panel"><header><h2>近 7 日风险走势</h2><span>固定近 7 日 · 按等级堆叠</span></header><div id="chartRiskTrend" class="report-chart" role="img" aria-label="固定近七日各风险等级的数量"></div></article></div>
+  <p class="report-note">“待重试”为分析失败记录，不计入常规结果。</p>
+ </section>
 </div>
 {% end %}
-
-{% block admin_scripts %}
-<script src="/static/vendor/echarts/echarts.min.js"></script>
-<script src="/static/js/chart-kit.js"></script>
-<script src="/static/js/console-common.js"></script>
-<script src="/static/js/reports.js"></script>
-{% end %}
+{% block admin_scripts %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/chart-kit.js"></script><script src="/static/js/console-common.js"></script><script src="/static/js/reports.js?v=20261202a"></script>{% end %}

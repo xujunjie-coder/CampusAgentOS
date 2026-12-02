@@ -1,307 +1,236 @@
-/**
- * reports.js —— 统计报表（成员 C）
- *
- * 四个分区：趋势（双 Y 轴：条数 / Token）/ 风险构成 / 信源分布 / 风险走势 / 热词 / 最新清单。
- * 自选图例：趋势区的三个系列可单独勾选，变化即时重绘。
- * 实时推送：开关打开后走 EventSource(/api/stats/stream)，关闭则按需手动刷新。
- * 导出：每个分区右上角 PNG；"导出全部"依次导出六个图（表格不导出）。
- */
+/** Statistics reports: three views, explicit scopes, on-demand charts and PNG exports. */
 (function () {
     'use strict';
-
-    var C = window.Console;
-    var state = { days: 14, live: false, sse: null, snap: null, visible: { collect: true, messages: true, tokens: true } };
-
+    var C = window.Console, K = window.ChartKit;
+    var state = {days: 14, tab: 'overview', source: 'rank', live: false, sse: null,
+        snap: null, request: 0, busy: false, visible: {collect: true, messages: false, tokens: false}};
+    var RISK_COLORS = {high: '#c41230', watch: '#d97706', normal: '#16baaa', error: '#64748b'};
+    var LEGEND = [
+        {key: 'collect', label: '采集条目', color: '#16baaa'},
+        {key: 'messages', label: '对话消息', color: '#1e9fff'},
+        {key: 'tokens', label: '模型 Token（右轴）', color: '#d97706'}
+    ];
+    var CHARTS = {
+        trend: ['chartTrend', '运行趋势', 'overview'], source: ['chartSource', '信源采集分布', 'collection'],
+        keywords: ['chartKeywords', '采集热词Top16', 'collection'], risk: ['chartRisk', '风险等级构成', 'risk'],
+        risktrend: ['chartRiskTrend', '风险走势', 'risk']
+    };
     function id(name) { return document.getElementById(name); }
-
-    var RISK_COLORS = { high: '#c41230', watch: '#d97706', normal: '#0f766e', error: '#64748b' };
-
-    function kpi(boxId, value, unit) {
-        var box = id(boxId);
-        if (box) { box.innerHTML = C.fmtNum(value) + '<small>' + unit + '</small>'; }
+    function each(selector, fn) { Array.prototype.forEach.call(document.querySelectorAll(selector), fn); }
+    function metric(name, value, unit) { id(name).innerHTML = C.fmtNum(value || 0) + '<small>' + unit + '</small>'; }
+    function status(text) { id('liveText').textContent = text; }
+    function error(text) { id('reportError').textContent = text || ''; id('reportError').hidden = !text; }
+    function exportState() {
+        each('[data-export],#btnExportAll', function (btn) { btn.disabled = !state.snap || state.busy; });
     }
-
-    /* ---------------- 趋势（双 Y 轴，自行组装 option 以支持 Token 右轴） ---------------- */
-    function renderTrend(rows) {
-        var list = rows || [];
-        var categories = list.map(function (d) { return (d.date || '').slice(5); });
-        var collect = list.map(function (d) { return d.collect || 0; });
-        var messages = list.map(function (d) { return d.messages || 0; });
-        var tokens = list.map(function (d) { return d.tokens || 0; });
-
-        var inst = window.ChartKit.init('#chartTrend');
-        if (!inst) { return; }
-        var theme = window.ChartKit.theme(false);
-        var gradient = function (color) {
-            return new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: window.ChartKit.hexA(color, 0.34) },
-                { offset: 1, color: window.ChartKit.hexA(color, 0.02) }
-            ]);
-        };
-        var option = {
-            backgroundColor: 'transparent',
-            textStyle: { fontFamily: 'inherit', color: theme.text },
-            animation: !document.hidden,
-            animationDuration: 280,
-            tooltip: {
-                trigger: 'axis', backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder,
-                textStyle: { color: theme.tooltipText, fontSize: 12 }
-            },
-            legend: { show: false },
-            grid: { left: 44, right: 54, top: 18, bottom: 26 },
-            xAxis: {
-                type: 'category', data: categories, boundaryGap: false,
-                axisLine: { lineStyle: { color: theme.axis } }, axisTick: { show: false },
-                axisLabel: { color: theme.sub, fontSize: 11 }
-            },
-            yAxis: [
-                { type: 'value', name: '条', nameTextStyle: { color: theme.sub, fontSize: 11 },
-                  axisLine: { show: false }, axisTick: { show: false },
-                  axisLabel: { color: theme.sub, fontSize: 11 },
-                  splitLine: { lineStyle: { color: theme.split, type: 'dashed' } } },
-                { type: 'value', name: 'Token', nameTextStyle: { color: theme.sub, fontSize: 11 },
-                  axisLine: { show: false }, axisTick: { show: false },
-                  axisLabel: { color: theme.sub, fontSize: 11,
-                      formatter: function (v) { return v >= 10000 ? (v / 10000) + '万' : v; } },
-                  splitLine: { show: false } }
-            ],
-            series: [
-                { name: '采集条目', type: 'line', yAxisIndex: 0, smooth: true, symbolSize: 5,
-                  data: collect, show: state.visible.collect,
-                  lineStyle: { width: 2, color: '#003087' }, itemStyle: { color: '#003087' },
-                  areaStyle: { color: gradient('#003087') } },
-                { name: '对话消息', type: 'line', yAxisIndex: 0, smooth: true, symbolSize: 5,
-                  data: messages, show: state.visible.messages,
-                  lineStyle: { width: 2, color: '#0f766e' }, itemStyle: { color: '#0f766e' },
-                  areaStyle: { color: gradient('#0f766e') } },
-                { name: '模型 Token', type: 'bar', yAxisIndex: 1, barMaxWidth: 12,
-                  data: tokens, show: state.visible.tokens,
-                  itemStyle: { color: 'rgba(180,83,9,.45)', borderRadius: [3, 3, 0, 0] } }
-            ]
-        };
-        inst.setOption(option, true);
-        window.ChartKit.clearEmpty('#chartTrend');
+    function busy(on) {
+        state.busy = on; id('btnRefresh').disabled = on;
+        id('btnRefresh').textContent = on ? '刷新中…' : '刷新';
+        id('panel-overview').setAttribute('aria-busy', String(on)); exportState();
     }
-
-    /* ---------------- 风险构成 ---------------- */
-    function renderRisk(byRisk) {
-        var rows = byRisk || [];
-        var data = rows.map(function (r) {
-            return { name: r.label, value: r.count || 0, color: RISK_COLORS[r.level] || '#8a7bf0' };
-        }).filter(function (d) { return d.value > 0; });
-        var total = (byRisk || []).reduce(function (sum, r) { return sum + (r.count || 0); }, 0);
-        window.ChartKit.renderPie('#chartRisk', {
-            data: data, radius: ['44%', '68%'], center: ['42%', '52%'],
-            legendOrient: 'vertical', legendRight: 2,
-            empty: total ? '暂无数据' : '暂无风险分析结果'
+    function sum(rows, key) { return (rows || []).reduce(function (n, r) { return n + Number(r[key] || 0); }, 0); }
+    function hasData(key, snap) {
+        if (!snap) { return false; }
+        if (key === 'trend') { return (snap.trend || []).length && LEGEND.some(function (l) { return state.visible[l.key]; }); }
+        if (key === 'risk') { return sum(snap.by_risk, 'count') > 0; }
+        if (key === 'source') { return sum(snap.by_source, 'count') > 0; }
+        if (key === 'keywords') { return sum(snap.keywords, 'count') > 0; }
+        return ((snap.risk_trend || {}).series || []).some(function (s) { return (s.data || []).some(function (v) { return v > 0; }); });
+    }
+    function renderTrend(target, snap) {
+        var rows = snap.trend || [], theme = K.theme(false), tokenOn = state.visible.tokens;
+        var axes = [{type: 'value', name: '条', minInterval: 1, axisLabel: {color: theme.sub},
+            splitLine: {lineStyle: {color: '#eeeeee'}}, axisLine: {show: false}}];
+        if (tokenOn) { axes.push({type: 'value', name: 'Token', axisLabel: {color: theme.sub}, splitLine: {show: false}}); }
+        K.setOption(target, {
+            animation: false, backgroundColor: 'transparent', textStyle: {fontFamily: 'sans-serif', color: '#666'},
+            tooltip: {trigger: 'axis', valueFormatter: function (v, index) { return C.fmtNum(v); }},
+            grid: {left: 48, right: tokenOn ? 65 : 24, top: 30, bottom: 32},
+            xAxis: {type: 'category', boundaryGap: false, data: rows.map(function (r) { return (r.date || '').slice(5); }),
+                axisLine: {lineStyle: {color: '#ddd'}}, axisTick: {show: false}, axisLabel: {color: '#888'}},
+            yAxis: axes,
+            series: LEGEND.filter(function (l) { return state.visible[l.key]; }).map(function (l) {
+                return {name: l.label, type: 'line', smooth: false, showSymbol: rows.length === 1, symbolSize: 5,
+                    yAxisIndex: l.key === 'tokens' ? 1 : 0, lineStyle: {width: 2, color: l.color},
+                    itemStyle: {color: l.color}, data: rows.map(function (r) { return r[l.key] || 0; }),
+                    tooltip: {valueFormatter: function (v) { return C.fmtNum(v) + (l.key === 'tokens' ? ' Token' : ' 条'); }}};
+            })
         });
     }
-
-    /* ---------------- 信源分布 ---------------- */
-    function renderSource(items) {
-        var rows = (items || []).map(function (r) { return { name: r.source_name, value: r.count }; });
-        var active = document.querySelector('#sourceType .is-active');
-        var mode = active ? active.getAttribute('data-type') : 'rank';
-        if (mode === 'pie') {
-            window.ChartKit.renderPie('#chartSource', {
-                data: rows, radius: ['42%', '66%'], center: ['40%', '52%'],
-                legendOrient: 'vertical', legendRight: 0, empty: '暂无信源采集记录'
-            });
-        } else {
-            window.ChartKit.renderRankBar('#chartSource', {
-                data: rows, suffix: ' 条', barMaxWidth: 14, empty: '暂无信源采集记录'
-            });
-        }
-    }
-
-    /* ---------------- 近 7 日风险走势（堆叠柱） ---------------- */
-    function renderRiskTrend(riskTrend) {
-        var rt = riskTrend || { dates: [], series: [] };
-        var series = (rt.series || []).map(function (s) {
-            return { name: s.label, data: s.data, color: RISK_COLORS[s.key] || '#8a7bf0' };
-        });
-        window.ChartKit.renderBar('#chartRiskTrend', {
-            categories: (rt.dates || []).map(function (d) { return (d || '').slice(5); }),
-            series: series, stack: true, legend: true, barMaxWidth: 22,
-            empty: '近 7 日暂无风险复核记录'
-        });
-    }
-
-    /* ---------------- 热词 ---------------- */
-    function renderKeywords(items) {
-        var rows = (items || []).map(function (r) { return { name: r.keyword, value: r.count }; });
-        window.ChartKit.renderRankBar('#chartKeywords', {
-            data: rows.slice(0, 16), suffix: ' 次', barMaxWidth: 12, empty: '暂无关键词统计'
-        });
-    }
-
-    /* ---------------- 最新清单 ---------------- */
-    function renderTable(items) {
-        var body = id('latestBody');
-        var rows = items || [];
-        if (!rows.length) {
-            body.innerHTML = '<tr><td colspan="3" style="color:#9aa4b2;">暂无采集记录</td></tr>';
+    function renderChart(key, target, snap) {
+        // Clear/dispose first so a newly empty response cannot leave an old chart behind.
+        K.dispose(target); K.clearEmpty(target);
+        if (!hasData(key, snap)) {
+            K.empty(target, key === 'trend' && snap && (snap.trend || []).length ? '请至少选择一项趋势指标' : '暂无统计数据');
             return;
         }
-        body.innerHTML = rows.map(function (r) {
-            return '<tr><td class="col-title"><a href="' + C.esc(r.url || '#') + '" target="_blank" rel="noopener">'
-                + C.esc(r.title || '（无标题）') + '</a></td>' +
-                '<td>' + C.esc(r.source_name || '-') + '</td>' +
-                '<td class="num">' + C.esc(C.fmtTime(r.collected_at)) + '</td></tr>';
-        }).join('');
+        if (key === 'trend') { renderTrend(target, snap); }
+        else if (key === 'risk') {
+            K.renderPie(target, {data: (snap.by_risk || []).map(function (r) {
+                return {name: r.label, value: r.count || 0, color: RISK_COLORS[r.level]};
+            }), radius: ['43%', '66%'], center: ['37%', '50%'], legendOrient: 'vertical', legendRight: 8});
+            var pie = K.init(target);
+            pie.setOption({graphic: {type: 'text', x: pie.getWidth() * 0.37, y: pie.getHeight() * 0.46,
+                style: {text: C.fmtNum(sum(snap.by_risk, 'count')) + '\n分析记录', textAlign: 'center',
+                    fontSize: 16, lineHeight: 24, fill: '#666'}, silent: true}});
+        } else if (key === 'source') {
+            var rows = (snap.by_source || []).map(function (r) { return {name: r.source_name, value: r.count, color: '#16baaa'}; });
+            if (state.source === 'pie') { K.renderPie(target, {data: rows.map(function (r, i) {return {name:r.name,value:r.value,color:K.palette(i,false)};}), radius: ['42%', '66%'], center: ['38%', '50%']}); }
+            else { K.renderRankBar(target, {data: rows, suffix: ' 条', barMaxWidth: 16}); }
+        } else if (key === 'keywords') {
+            K.renderRankBar(target, {data: (snap.keywords || []).slice(0, 16).map(function (r) {
+                return {name: r.keyword, value: r.count, color: '#16baaa'};
+            }), suffix: ' 次', barMaxWidth: 12});
+        } else {
+            var rt = snap.risk_trend || {};
+            K.renderBar(target, {categories: (rt.dates || []).map(function (d) { return d.slice(5); }),
+                series: (rt.series || []).map(function (s) { return {name: s.label, data: s.data, color: RISK_COLORS[s.key]}; }),
+                stack: true, legend: true, barMaxWidth: 28});
+        }
+        var inst = K.init(target);
+        if (inst) {
+            inst.setOption({animation: false});
+            if (key === 'keywords' || (key === 'source' && state.source === 'rank')) {
+                inst.setOption({series: [{data: inst.getOption().series[0].data.map(function (d) {
+                    return {value: d.value, itemStyle: {color: '#16baaa', borderRadius: 0}};
+                })}]});
+            }
+            inst.resize();
+        }
     }
-
-    /* ---------------- 快照应用 ---------------- */
+    function renderActive() {
+        Object.keys(CHARTS).forEach(function (key) {
+            if (CHARTS[key][2] !== state.tab) { return; }
+            var target = id(CHARTS[key][0]);
+            if (!state.snap) { K.dispose(target); K.empty(target, state.busy ? '加载中…' : '数据暂不可用，请重试刷新'); }
+            else { renderChart(key, target, state.snap); }
+        });
+    }
+    function safeUrl(value) {
+        try { var u = new URL(value, location.href); return /^https?:$/.test(u.protocol) ? u.href : ''; }
+        catch (_) { return ''; }
+    }
+    function renderTable(items) {
+        id('latestBody').innerHTML = (items || []).slice(0, 10).map(function (r) {
+            var title = C.esc(r.title || '（无标题）'), url = r.url && safeUrl(r.url);
+            return '<tr><td>' + (url ? '<a title="' + title + '" href="' + C.esc(url) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : title) +
+                '</td><td>' + C.esc(r.source_name || '—') + '</td><td>' + C.esc(C.fmtTime(r.collected_at)) + '</td></tr>';
+        }).join('') || '<tr><td colspan="3">暂无采集记录</td></tr>';
+    }
     function apply(snap) {
-        if (!snap) { return; }
+        if (!snap || Number(snap.days) !== state.days) { throw new Error('报表范围与请求不一致'); }
         state.snap = snap;
-        var ov = snap.overview || {};
-        var wh = ov.warehouse || {};
-        var whDone = (typeof wh === 'object') ? (wh.done || 0) : (wh || 0);
-        var risk = (ov.risk && ov.risk.counts) || {};
-        var token = ov.token || {};
-
-        kpi('kpiCollect', ov.collect_total, '条');
-        kpi('kpiToday', ov.collect_today, '条');
-        kpi('kpiWarehouse', whDone, '篇');
-        kpi('kpiRisk', risk.high || 0, '条');
-        kpi('kpiCalls', token.call_count, '次');
-        kpi('kpiActive', ov.active_sessions, '个');
+        var ov = snap.overview || {}, wh = ov.warehouse || {}, token = ov.token || {}, risk = (ov.risk || {}).counts || {};
+        metric('kpiCollect', ov.collect_total, '条'); metric('kpiWarehouse', typeof wh === 'object' ? wh.done : wh, '篇');
+        metric('kpiCalls', token.call_count, '次'); metric('kpiActive', ov.active_sessions, '个');
+        metric('kpiRisk', risk.high, '条'); metric('kpiWatch', risk.watch, '条');
         id('kpiCollectSub').textContent = '今日 ' + C.fmtNum(ov.collect_today || 0);
-        id('kpiWarehouseSub').textContent = '失败 ' + C.fmtNum((typeof wh === 'object' && wh.failed) || 0);
-        id('kpiRiskSub').textContent = '关注 ' + C.fmtNum(risk.watch || 0);
+        id('kpiWarehouseSub').textContent = '失败 ' + C.fmtNum(wh.failed || 0);
         id('kpiTokenSub').textContent = 'Token ' + C.fmtNum(token.token_total || 0);
         id('kpiUserSub').textContent = '用户 ' + C.fmtNum(ov.users || 0);
-        id('genTime').textContent = snap.generated_at || '-';
-
-        renderTrend(snap.trend);
-        renderRisk(snap.by_risk);
-        renderSource(snap.by_source);
-        renderRiskTrend(snap.risk_trend);
-        renderKeywords(snap.keywords);
-        renderTable(snap.recent_items);
+        id('genTime').textContent = snap.generated_at || '—';
+        error(''); busy(false); renderTable(snap.recent_items); renderActive();
     }
-
-    /* ---------------- 数据获取 ---------------- */
-    function load() {
-        C.api('GET', '/api/stats/snapshot?days=' + state.days).then(function (res) {
+    function load(notify) {
+        var request = ++state.request, days = state.days;
+        busy(true); error(''); renderActive();
+        return C.api('GET', '/api/stats/snapshot?days=' + days).then(function (res) {
+            if (request !== state.request || days !== state.days) { return; }
+            if (!res.snapshot) { throw new Error('返回数据缺少快照'); }
             apply(res.snapshot);
+            if (!state.live) { status('手动刷新'); }
+            if (notify) { C.toast('已刷新', 'ok'); }
         }).catch(function (err) {
-            C.toast('数据加载失败：' + err.message, 'error');
+            if (request !== state.request) { return; }
+            error('刷新失败：' + err.message + (state.snap ? '。当前保留上次成功数据，请重试刷新。' : '。请重试刷新。'));
+            if (!state.live) { status('刷新失败'); }
+            busy(false); renderActive();
+            if (!state.snap) { id('latestBody').innerHTML = '<tr><td colspan="3">数据加载失败，请重试刷新</td></tr>'; }
         });
     }
-
-    function startLive() {
-        stopLive();
-        var es = new EventSource('/api/stats/stream?interval=15&days=' + state.days);
-        state.sse = es;
-        es.addEventListener('bootstrap', onEvent);
-        es.addEventListener('snapshot', onEvent);
-        es.onopen = function () { setLiveFlag(true, '实时推送中'); };
-        es.onerror = function () { setLiveFlag(false, '连接中断，自动重试'); };
-    }
-
-    function onEvent(e) {
-        try {
-            apply(JSON.parse(e.data));
-            setLiveFlag(true, '实时推送中');
-        } catch (err) { console.error(err); }
-    }
-
     function stopLive() {
         if (state.sse) { state.sse.close(); state.sse = null; }
-        setLiveFlag(false, '轮询模式');
+        status('手动刷新');
     }
-
-    function setLiveFlag(on, text) {
-        var flag = id('liveFlag');
-        flag.classList.toggle('is-on', !!on);
-        id('liveText').textContent = text;
+    function startLive() {
+        stopLive(); status('连接中，等待更新');
+        if (!window.EventSource) { status('当前浏览器不支持自动更新'); state.live = false; id('liveSwitch').checked = false; return; }
+        var es = new EventSource('/api/stats/stream?interval=15&days=' + state.days);
+        state.sse = es;
+        function event(e) {
+            if (state.sse !== es) { return; }
+            try {
+                var snap = JSON.parse(e.data);
+                // Ignore in-flight HTTP responses older than this successful push.
+                apply(snap); state.request++; status('自动更新中');
+            } catch (_) { error('自动更新数据无效，请刷新重试'); }
+        }
+        es.addEventListener('bootstrap', event); es.addEventListener('snapshot', event);
+        es.onopen = function () { if (state.sse === es) { status('已连接，等待更新'); } };
+        es.onerror = function () { if (state.sse === es) { status('连接中断，自动重试'); } };
     }
-
-    /* ---------------- 图例自选 ---------------- */
-    var LEGEND = [
-        { key: 'collect', label: '采集条目', color: '#003087' },
-        { key: 'messages', label: '对话消息', color: '#0f766e' },
-        { key: 'tokens', label: '模型 Token（右轴）', color: '#b45309' }
-    ];
-
-    function buildLegend() {
-        id('trendLegend').innerHTML = LEGEND.map(function (l) {
-            return '<label class="ck-legend-item"><input type="checkbox" data-key="' + l.key + '"' +
-                (state.visible[l.key] ? ' checked' : '') +
-                '><i class="ck-legend-swatch" style="background:' + l.color + '"></i>' + l.label + '</label>';
-        }).join('');
-        Array.prototype.forEach.call(id('trendLegend').querySelectorAll('input'), function (box) {
-            box.addEventListener('change', function () {
-                state.visible[box.getAttribute('data-key')] = box.checked;
-                if (state.snap) { renderTrend(state.snap.trend); }
-            });
+    function selectTab(name, focus) {
+        state.tab = name;
+        each('[data-tab]', function (btn) {
+            var selected = btn.dataset.tab === name;
+            btn.setAttribute('aria-selected', String(selected)); btn.tabIndex = selected ? 0 : -1;
+            id('panel-' + btn.dataset.tab).hidden = !selected;
+            if (selected && focus) { btn.focus(); }
         });
+        id('rangeSeg').hidden = name !== 'overview';
+        id('rangeLabel').textContent = name === 'overview' ? '趋势范围' : name === 'collection' ? '累计采集' : '风险统计';
+        renderActive();
     }
-
-    /* ---------------- 导出 ---------------- */
-    var EXPORTS = {
-        trend: ['#chartTrend', '采集对话趋势'],
-        risk: ['#chartRisk', '风险等级构成'],
-        source: ['#chartSource', '信源采集分布'],
-        risktrend: ['#chartRiskTrend', '近7日风险走势'],
-        keywords: ['#chartKeywords', '采集热词TOP16']
-    };
-
     function exportOne(key) {
-        var item = EXPORTS[key];
-        if (!item) { return; }
-        var ok = window.ChartKit.exportPng(item[0], item[1] + '-' + state.days + '日.png', false);
-        if (!ok) { C.toast('该图表暂无数据可导出', 'error'); }
+        if (!state.snap || state.busy) { return; }
+        if (!hasData(key, state.snap)) { C.toast(CHARTS[key][1] + '暂无数据可导出'); return; }
+        // Dedicated sized canvas lets hidden tabs export without changing the visible view.
+        var stage = document.createElement('div');
+        stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:960px;height:540px;';
+        document.body.appendChild(stage);
+        try {
+            renderChart(key, stage, state.snap);
+            var scope = key === 'trend' ? '近' + state.days + '日' : key === 'risktrend' ? '近7日' : '累计';
+            var inst = K.init(stage);
+            inst.setOption({title: {text: CHARTS[key][1] + ' · ' + scope, left: 'center', top: 0, textStyle: {fontSize: 15, color: '#333'}}});
+            if (key === 'trend' || key === 'keywords' || (key === 'source' && state.source === 'rank')) {
+                inst.setOption({grid: {top: 48}});
+            } else if (key === 'risktrend') {
+                inst.setOption({grid: {top: 70}, legend: {top: 34}});
+            }
+            if (!K.exportPng(stage, CHARTS[key][1] + '-' + scope + '.png', false)) { throw new Error('图表不可用'); }
+        } catch (_) { C.toast('图表导出失败，请重试', 'error'); }
+        finally { K.dispose(stage); stage.remove(); }
     }
-
-    /* ---------------- 绑定 ---------------- */
-    function bind() {
-        Array.prototype.forEach.call(id('rangeSeg').querySelectorAll('button'), function (btn) {
-            btn.addEventListener('click', function () {
-                state.days = parseInt(btn.getAttribute('data-days'), 10) || 14;
-                C.tabSwitch(id('rangeSeg'), 'data-days', String(state.days));
-                if (state.live) { startLive(); } else { load(); }
-            });
-        });
-        Array.prototype.forEach.call(id('sourceType').querySelectorAll('button'), function (btn) {
-            btn.addEventListener('click', function () {
-                C.tabSwitch(id('sourceType'), 'data-type', btn.getAttribute('data-type'));
-                if (state.snap) { renderSource(state.snap.by_source); }
-            });
-        });
-        id('btnRefresh').addEventListener('click', function () {
-            load();
-            C.toast('已刷新', 'ok');
-        });
-        id('liveSwitch').addEventListener('change', function () {
-            state.live = this.checked;
-            if (state.live) { startLive(); C.toast('已开启实时推送（SSE）', 'ok'); }
-            else { stopLive(); C.toast('已切回按需刷新'); }
-        });
-        id('btnExportAll').addEventListener('click', function () {
-            Object.keys(EXPORTS).forEach(function (key, i) {
-                setTimeout(function () { exportOne(key); }, i * 180);
-            });
-        });
-        Array.prototype.forEach.call(document.querySelectorAll('[data-export]'), function (btn) {
-            btn.addEventListener('click', function () { exportOne(btn.getAttribute('data-export')); });
-        });
-        window.addEventListener('beforeunload', function () {
-            if (state.sse) { state.sse.close(); }
-        });
-    }
-
     function boot() {
-        buildLegend();
-        bind();
-        load();
+        id('trendLegend').innerHTML = LEGEND.map(function (l) { return '<label><input type="checkbox" data-key="' + l.key + '"' + (state.visible[l.key] ? ' checked' : '') + '><i style="background:' + l.color + '"></i>' + l.label + '</label>'; }).join('');
+        each('#trendLegend input', function (box) { box.addEventListener('change', function () { state.visible[box.dataset.key] = box.checked; renderActive(); }); });
+        each('[data-tab]', function (btn) {
+            btn.addEventListener('click', function () { selectTab(btn.dataset.tab); });
+            btn.addEventListener('keydown', function (e) {
+                var names = ['overview', 'collection', 'risk'], index = names.indexOf(state.tab);
+                if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) < 0) { return; }
+                e.preventDefault(); selectTab(names[e.key === 'Home' ? 0 : e.key === 'End' ? 2 : (index + (e.key === 'ArrowRight' ? 1 : 2)) % 3], true);
+            });
+        });
+        each('#rangeSeg button', function (btn) { btn.addEventListener('click', function () {
+            if (Number(btn.dataset.days) === state.days) { return; }
+            state.days = Number(btn.dataset.days); state.snap = null;
+            each('#rangeSeg button', function (b) { b.classList.toggle('is-active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+            load(false); if (state.live) { startLive(); }
+        }); });
+        each('#sourceType button', function (btn) { btn.addEventListener('click', function () {
+            state.source = btn.dataset.type;
+            each('#sourceType button', function (b) { b.classList.toggle('is-active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); }); renderActive();
+        }); });
+        id('btnRefresh').addEventListener('click', function () { load(true); });
+        id('liveSwitch').addEventListener('change', function () { state.live = this.checked; if (state.live) { startLive(); } else { stopLive(); } });
+        each('[data-export]', function (btn) { btn.addEventListener('click', function () { exportOne(btn.dataset.export); id('exportMenu').open = false; }); });
+        id('btnExportAll').addEventListener('click', function () { Object.keys(CHARTS).forEach(exportOne); id('exportMenu').open = false; });
+        document.addEventListener('click', function (e) { if (!id('exportMenu').contains(e.target)) { id('exportMenu').open = false; } });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && id('exportMenu').open) { id('exportMenu').open = false; id('exportMenu').querySelector('summary').focus(); } });
+        window.addEventListener('beforeunload', stopLive);
+        load(false);
     }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', boot);
-    } else {
-        boot();
-    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
 })();

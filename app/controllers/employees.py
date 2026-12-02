@@ -39,6 +39,7 @@ TOOL_OPTIONS = {
     "task": ("子智能体委派", "fas fa-sitemap"),
     "memory": ("长期记忆（工作空间）", "fas fa-brain"),
     "warehouse": ("数仓检索", "fas fa-database"),
+    "campus_knowledge": ("校园知识库检索", "fas fa-book-open"),
     "mcp_search": ("MCP 网络搜索", "fas fa-search"),
 }
 

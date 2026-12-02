@@ -246,7 +246,7 @@ class BaseHandler(tornado.web.RequestHandler, SSEMixin):
             kwargs.setdefault("site_favicon", brand.get("site_favicon") or DEFAULT_SITE_FAVICON)
             kwargs.setdefault("site_subtitle", brand.get("site_subtitle") or "西华师范大学智慧校园服务智能体平台")
         except Exception:
-            kwargs.setdefault("site_name", "西华师范大学 · 智慧校园")
+            kwargs.setdefault("site_name", "西华师大智慧校园")
             kwargs.setdefault("site_logo", DEFAULT_SITE_LOGO)
             kwargs.setdefault("site_favicon", DEFAULT_SITE_FAVICON)
             kwargs.setdefault("site_subtitle", "西华师范大学智慧校园服务智能体平台")

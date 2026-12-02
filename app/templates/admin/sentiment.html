@@ -1,143 +1,41 @@
-{# 智能舆情预警台（/admin/sentiment）：任务二"智能舆情"——异常数据/行为预警 + 实时跟进采集分析结果
-   后端沿用 controllers/intelligence.py：GET 渲染首屏 reviews；POST 触发 review_pending 批量分析；
-   WS /ws/admin/sentiment 每 3 秒推送 {"reviews": [...]}（全量替换，前端按等级筛选并高亮新高风险）。
-   首屏服务端渲染，WS 断开时页面仍可读；JS 只做增强不接管初始数据。 #}
 {% extends "base.html" %}
-
-{% block admin_styles %}
-<link rel='stylesheet' href='/static/css/console.css?v=20261119a'>
-<link rel="stylesheet" href="{{ static_url('css/sentiment.css') }}">
-{% end %}
-
+{% block admin_styles %}<link rel="stylesheet" href="{{ static_url('css/sentiment.css') }}">{% end %}
 {% block admin_content %}
-<div class="ck-report sentiment-page">
-    <!-- 功能区：分析 / 声音 / 桌面通知 / 实时状态 -->
-    <div class="layui-form admin-toolbar">
-        <form action="/admin/sentiment" method="post" id="reviewForm" style="display:inline;">
-            {% module xsrf_form_html() %}
-            <button type="submit" class="layui-btn" id="btnReview">
-                <i class="fas fa-robot"></i> 开始分析
-            </button>
-        </form>
-        <span class="ck-live" id="wsFlag"><i></i><span id="wsText">连接中</span></span>
-        <span class="admin-toolbar-split"></span>
-        <span class="ck-sound-toggle" id="soundToggle" title="高风险出现时播放提示音">
-            <i class="fas fa-volume-mute"></i> 声音提醒
-        </span>
-        <span class="ck-sound-toggle" id="notifyToggle" title="使用浏览器桌面通知">
-            <i class="fas fa-bell-slash"></i> 桌面通知
-        </span>
-        <button type="button" class="layui-btn layui-btn-primary" id="btnReload"><i class="fas fa-sync-alt"></i> 重连</button>
-        <span class="admin-toolbar-count"><b id="totalCount">0</b> 条记录</span>
-    <div class="sentiment-channel-tools">
-        <span class="sentiment-source"><i class="fab fa-qq" aria-hidden="true"></i> QQ 频道</span> <span id="qqReviewCounts">{{ qq_status['total'] }} 篇 · {{ qq_status.get('pending',0) }} 待分析 · {{ qq_status.get('error',0) }} 待重试</span>
-        <button type="button" class="layui-btn layui-btn-primary layui-btn-sm" id="btnReviewQQ">分析频道</button>
-        <label class="sentiment-channel-filter"><input type="checkbox" id="qqOnlyFilter"> 仅频道</label>
-        <span id="qqReviewStatus"></span>
-        <details class="sentiment-help"><summary>分析范围</summary><p>频道帖子自动接入，分析已取得的正文或搜索摘要。评论在帖子审核时读取。普通投诉和负面评价不直接认定为风险，结论需结合原文核实。</p></details>
-    </div>
-
-    </div>
-
-    <!-- KPI：四个等级 -->
-    <div class="row g-3">
-        <div class="col-6 col-xl-3"><div class="ck-kpi" data-tone="risk" data-filter="high" role="button" tabindex="0" aria-label="筛选高风险" aria-pressed="false"><div class="ck-kpi-k">高风险</div><div class="ck-kpi-v" id="kpiHigh">—<small>条</small></div></div></div>
-        <div class="col-6 col-xl-3"><div class="ck-kpi" data-tone="warn" data-filter="watch" role="button" tabindex="0" aria-label="筛选关注" aria-pressed="false"><div class="ck-kpi-k">关注</div><div class="ck-kpi-v" id="kpiWatch">—<small>条</small></div></div></div>
-        <div class="col-6 col-xl-3"><div class="ck-kpi" data-tone="ok" data-filter="normal" role="button" tabindex="0" aria-label="筛选常规" aria-pressed="false"><div class="ck-kpi-k">常规</div><div class="ck-kpi-v" id="kpiNormal">—<small>条</small></div></div></div>
-        <div class="col-6 col-xl-3"><div class="ck-kpi" data-filter="error" role="button" tabindex="0" aria-label="筛选待重试" aria-pressed="false"><div class="ck-kpi-k">待重试</div><div class="ck-kpi-v" id="kpiError">—<small>条</small></div><span id="reviewWarning" class="sentiment-retry-hint" role="status" hidden></span></div></div>
-    </div>
-
-    <div class="row g-3" style="margin-top:12px;">
-        <div class="col-xl-8">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-shield-alt"></i>
-                    <span class="ck-panel-title">分析结果</span>
-
-                    <div class="ck-panel-tools">
-                        <span class="ck-seg" id="levelFilter">
-                            <button type="button" data-level="" class="is-active">全部</button>
-                            <button type="button" data-level="high">高风险</button>
-                            <button type="button" data-level="watch">关注</button>
-                            <button type="button" data-level="normal">常规</button>
-                            <button type="button" data-level="error">待重试</button>
-                        </span>
-                    </div>
-                </div>
-                <div class="ck-panel-body" style="padding:0;">
-                    <div class="ck-stream" id="riskStream">
-                        {% for r in reviews %}
-                        <div class="ck-stream-row {% if r['level'] == 'high' %}is-high{% end %}" data-level="{{ r['level'] }}" data-id="{{ r['id'] }}" data-source="{{ r['source_name'] }}">
-                            <div class="ck-stream-main">
-                                <div class="ck-stream-title">
-                                    {% if r['url'] %}
-                                    <a href="{{ r['url'] }}" target="_blank" rel="noopener">{{ r['title'] }}</a>
-                                    {% else %}{{ r['title'] }}{% end %}
-                                </div>
-                                <div class="ck-stream-meta">
-                                    <span class="ck-badge {{ r['level'] }}">{% if r['level'] == 'high' %}高风险{% elif r['level'] == 'watch' %}关注{% elif r['level'] == 'normal' %}常规{% elif r['level'] == 'error' %}待重试{% else %}{{ r['level'] }}{% end %}</span>
-                                    <span><i class="fas fa-rss"></i> {{ r['source_name'] or '未知信源' }}</span>
-                                    <span><i class="fas fa-clock"></i> {{ (r['reviewed_at'] or '')[:16] }}</span>
-                                </div>
-                                {% if r['reason'] %}
-                                <div class="ck-stream-reason">{{ r['reason'] }}
-                                    {% if r['evidence'] %}<details class="sentiment-evidence"><summary>原文依据</summary><blockquote>{{ r['evidence'] }}</blockquote></details>{% end %}
-                                </div>
-                                {% end %}
-                            </div>
-                            <div class="ck-stream-side">
-
-                            </div>
-                        </div>
-                        {% end %}
-                        {% if not reviews %}
-                        <div style="padding:32px;text-align:center;color:#9aa4b2;">
-                            <i class="fas fa-inbox"></i><p>暂无分析记录</p><a class="layui-btn layui-btn-primary layui-btn-sm" href="/collect">去采集 →</a>
-                        </div>
-                        {% end %}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-4">
-            <div class="ck-panel">
-                <div class="ck-panel-head">
-                    <i class="fas fa-wave-square"></i>
-                    <span class="ck-panel-title">近 7 日风险走势</span>
-
-                </div>
-                <div class="ck-panel-body"><div class="ck-chart ck-chart-sm" id="chartRiskTrend"></div></div>
-            </div>
-
-            <div class="ck-panel" style="margin-top:12px;">
-                <div class="ck-panel-head">
-                    <i class="fas fa-info-circle"></i>
-                    <span class="ck-panel-title">工作台</span>
-                </div>
-                <div class="ck-panel-body">
-                    <details class="sentiment-help"><summary>风险等级说明</summary><ul style="margin:0;padding-left:16px;font-size:12px;color:#6b7789;line-height:2;">
-                        <li><b>高风险</b>：命中问题/隐患/安全事故，需人工复核并留痕；</li>
-                        <li><b>关注</b>：有具体依据的事件或隐患线索，尚待核实；</li>
-                        <li><b>待重试</b>：模型调用或结果校验失败，可重新分析；</li>
-                        <li>预警来源为采集条目，分析结论与证据原文均可在列表中追溯。</li>
-                    </ul></details>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-                        <a class="layui-btn layui-btn-primary layui-btn-sm" href="/collect"><i class="fas fa-satellite-dish"></i> 去采集</a>
-                        <a class="layui-btn layui-btn-primary layui-btn-sm" href="/admin/warehouse"><i class="fas fa-warehouse"></i> 数据仓库</a>
-                        <a class="layui-btn layui-btn-primary layui-btn-sm" href="/admin/dashboard"><i class="fas fa-tv"></i> 数智大屏</a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
+<div class="sentiment-page">
+ <div class="sentiment-toolbar">
+  <label for="sourceFilter">查看来源</label><select id="sourceFilter"><option value="all">全部来源</option><option value="qq">仅 QQ 频道</option></select>
+  <div class="sentiment-analysis-actions">
+   <form action="/admin/sentiment" method="post" id="reviewForm">{% module xsrf_form_html() %}<button type="submit" class="layui-btn" id="btnReview" title="分析待处理采集条目，不受列表来源筛选影响">开始分析</button></form>
+   <details id="analysisMenu" class="sentiment-menu"><summary class="layui-btn" aria-label="选择分析范围">⌄</summary><div class="sentiment-menu-body"><p>分析范围不受列表筛选影响</p><button type="button" id="btnReviewQQ">分析 QQ 频道</button></div></details>
+  </div>
+  <details id="reminderMenu" class="sentiment-menu sentiment-reminders"><summary class="layui-btn layui-btn-primary">提醒设置 <i class="fas fa-angle-down" aria-hidden="true"></i></summary><div class="sentiment-menu-body"><button type="button" id="soundToggle" aria-pressed="false">声音提醒 <span>关闭</span></button><button type="button" id="notifyToggle" aria-pressed="false">桌面通知 <span>关闭</span></button><p id="notifyStatus" role="status">仅在新增高风险线索时提醒</p></div></details>
+ </div>
+ <div class="sentiment-status-row"><div id="wsFlag" role="status"><i aria-hidden="true"></i><span id="wsText">连接中</span><span> · 最新 <b id="totalCount">{{ len(reviews) }}</b> 条分析记录</span> <button type="button" id="btnReload" hidden>重连</button></div><span>分析结论需结合原文核验</span></div>
+ <div id="analysisStatus" class="sentiment-feedback" role="status" hidden></div>
+ <div class="sentiment-layout">
+  <article class="sentiment-panel sentiment-results"><header><h2>分析结果</h2><span id="listScope">最新 {{ len(reviews) }} 条 · 最多 100 条</span></header>
+   <div id="levelFilter" class="sentiment-filters" role="group" aria-label="按分析等级筛选"><button type="button" data-level="" class="is-active" aria-pressed="true">全部 <b data-count="all">{{ len(reviews) }}</b></button><button type="button" data-level="high" aria-pressed="false">高风险 <b data-count="high">—</b></button><button type="button" data-level="watch" aria-pressed="false">关注 <b data-count="watch">—</b></button><button type="button" data-level="normal" aria-pressed="false">常规 <b data-count="normal">—</b></button><button type="button" data-level="error" aria-pressed="false">待重试 <b data-count="error">—</b></button></div>
+   <div id="riskStream" class="sentiment-stream">
+    {% for r in reviews %}
+    <article class="sentiment-row" data-id="{{ r['id'] }}" data-level="{{ r['level'] }}" data-source="{{ r['source_name'] or '' }}" data-time="{{ r['reviewed_at'] or '' }}" data-url="{{ r['url'] or '' }}">
+     <span class="sentiment-badge {{ r['level'] }}">{% if r['level']=='high' %}高风险{% elif r['level']=='watch' %}关注{% elif r['level']=='normal' %}常规{% else %}待重试{% end %}</span>
+     <div class="sentiment-row-main"><h3>{{ r['title'] or '（无标题）' }}</h3><p class="sentiment-meta">{{ r['source_name'] or '未知信源' }} · {{ (r['reviewed_at'] or '')[:16] }}</p><p class="sentiment-excerpt">{{ r['reason'] or '暂无分析说明' }}</p>
+      <details class="sentiment-detail"><summary>{% if r['level']=='error' %}查看失败原因{% else %}查看分析{% end %}</summary><div class="sentiment-detail-content"><h4>{% if r['level']=='error' %}失败原因{% else %}分析说明{% end %}</h4><p class="sentiment-full-reason">{{ r['reason'] or '暂无分析说明' }}</p>{% if r['evidence'] %}<h4>原文依据</h4><blockquote>{{ r['evidence'] }}</blockquote>{% end %}</div></details>
+     </div>
+     {% if (r['url'] or '').startswith(('https://','http://')) %}<a class="sentiment-original" href="{{ r['url'] }}" target="_blank" rel="noopener noreferrer">原文 ↗</a>{% end %}
+    </article>
+    {% end %}
+    {% if not reviews %}<div class="sentiment-empty">暂无分析记录，可先<a href="/collect">去采集</a>。</div>{% end %}
+   </div>
+  </article>
+  <aside class="sentiment-sidebar">
+   <section class="sentiment-panel"><header><div><h2>近 7 日风险走势</h2><p>全来源 · 按分析时间统计</p></div></header><div id="chartRiskTrend" class="sentiment-chart" role="img" aria-label="全来源近七日高风险、关注、常规与待重试数量"></div><p id="trendStatus" class="sentiment-trend-status" role="status"></p><button type="button" id="btnTrendRetry" class="sentiment-text-button" hidden>重试加载走势</button></section>
+   <section class="sentiment-panel"><header><h2>QQ 频道</h2><span>接入概况</span></header><dl class="sentiment-qq-stats"><div><dt>总数</dt><dd><b id="qqTotal">{{ qq_status.get('total',0) }}</b> 篇</dd></div><div><dt>待分析</dt><dd><b id="qqPending">{{ qq_status.get('pending',0) }}</b> 篇</dd></div><div><dt>待重试</dt><dd><b id="qqError">{{ qq_status.get('error',0) }}</b> 篇</dd></div></dl>
+    <details class="sentiment-help"><summary>分析范围与等级说明</summary><p>默认分析待处理采集条目；“分析 QQ 频道”仅处理已接入的频道帖子。来源筛选只影响结果列表。</p><p>频道帖子使用已取得的正文或搜索摘要，评论在帖子分析时读取。普通投诉和负面评价不直接认定为风险，需结合原文核实。</p><ul><li>高风险：有问题、隐患或安全事故线索，需人工核验。</li><li>关注：有具体依据的事件或隐患线索，尚待核实。</li><li>常规：未发现明确风险依据。</li><li>待重试：模型调用或结果校验失败，尚无有效结论；需查看失败原因，内容审核拒绝的条目应人工核查或使用适用模型。</li></ul></details>
+    <nav class="sentiment-links" aria-label="相关工作台"><a href="/collect">去采集</a><a href="/admin/warehouse">数据仓库</a><a href="/admin/dashboard">数智大屏</a></nav>
+   </section>
+  </aside>
+ </div>
 </div>
 {% end %}
-
-{% block admin_scripts %}
-<script src="/static/vendor/echarts/echarts.min.js"></script>
-<script src="/static/js/chart-kit.js"></script>
-<script src="/static/js/console-common.js"></script>
-<script src="{{ static_url('js/sentiment.js') }}"></script>
-{% end %}
+{% block admin_scripts %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/chart-kit.js"></script><script src="/static/js/console-common.js"></script><script src="{{ static_url('js/sentiment.js') }}"></script>{% end %}

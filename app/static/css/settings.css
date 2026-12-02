@@ -1,0 +1,77 @@
+/* Settings remain within the classic admin shell. */
+.settings-page { background: #fff; border: 1px solid #e6e6e6; border-radius: 2px; color: #333; font-size: 14px; padding-bottom: 16px; min-width: 0; }
+.settings-page [hidden] { display: none !important; }
+.settings-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid #e6e6e6; padding: 0 16px; }
+.settings-tabs button { flex: none; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #555; font: inherit; padding: 17px 22px; cursor: pointer; }
+.settings-tabs button[aria-selected="true"] { color: #07998b; border-bottom-color: #16baaa; font-weight: 600; }
+.settings-dirty { color: #b06800; }
+.settings-intro { padding: 16px 20px; margin: 0; color: #888; font-size: 13px; display: flex; gap: 12px; flex-wrap: wrap; }
+#settingsStatus { color: #a26700; }
+.settings-page [role="tabpanel"] { margin: 0 20px; min-width: 0; }
+.settings-brand-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr); gap: 16px; }
+.settings-form-surface, .settings-preview { border: 1px solid #e6e6e6; border-radius: 2px; padding: 0 20px 16px; min-width: 0; }
+.settings-page h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; padding: 17px 0 12px; border-bottom: 1px solid #e6e6e6; }
+.settings-page form { max-width: 780px; }
+.settings-page .layui-form-item { margin: 0 0 18px; }
+.settings-page .layui-form-label { width: 112px; padding: 9px 0; text-align: left; color: #555; box-sizing: border-box; }
+.settings-page .layui-input-block { margin-left: 124px; min-height: 38px; }
+.settings-page .layui-input { border: 1px solid #d2d2d2; border-radius: 2px; background: #fff; color: #333; font: inherit; width: 100%; min-width: 0; padding: 0 10px; height: 38px; box-sizing: border-box; }
+.settings-page select.layui-input { display: block; padding-right: 28px; }
+.settings-page .layui-input-inline { max-width: 100%; }
+.settings-page .layui-form-mid { color: #888 !important; font-size: 12px; line-height: 20px; }
+.settings-page .ck-field-tip, .settings-help { color: #888; font-size: 12px; line-height: 1.7; margin: 8px 0 0; }
+.settings-page .settings-help { margin: 0 0 12px; }
+.settings-page .ck-brand-row { gap: 10px; flex-wrap: wrap; }
+.settings-page .ck-brand-preview { background: #f5fbfa; border: 1px solid #e6e6e6; border-radius: 2px; width: 56px; height: 56px; flex: 0 0 56px; }
+.settings-page .ck-brand-preview i { color: #16baaa; }
+.settings-icons { display: flex; gap: 16px; flex-wrap: wrap; }
+.settings-icons > .layui-form-item { flex: 1 1 235px; margin-bottom: 12px; min-width: 0; }
+.settings-icons .layui-form-label { float: none; width: auto; padding-top: 0; display: block; }
+.settings-icons .layui-input-block { margin-left: 0; }
+.settings-page .layui-btn { border-radius: 2px; box-shadow: none; margin: 0; }
+.settings-page .layui-btn-primary { border-color: #1e9fff; color: #1686d2; }
+.settings-page button:disabled { opacity: .55; cursor: wait; }
+.settings-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-top: 1px solid #e6e6e6; padding-top: 16px; }
+.settings-actions span { font-size: 12px; color: #888; }
+.settings-preview > p { font-size: 13px; line-height: 1.8; padding: 10px 0; border-bottom: 1px solid #eee; }
+.settings-preview-window { margin: 20px 0 10px; border: 1px solid #e6e6e6; border-radius: 2px; overflow: hidden; }
+.settings-preview-title { display: flex; gap: 8px; padding: 10px; background: #f6f6f6; font-size: 12px; min-width: 0; }
+#brandTabName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.settings-preview-body { display: flex; align-items: center; gap: 14px; padding: 28px 16px; }
+.settings-preview-body > div { min-width: 0; }
+.settings-preview-body strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.settings-preview-body p { color: #888; font-size: 13px; margin-top: 8px; overflow-wrap: anywhere; }
+#brandLargeIcon { flex: 0 0 48px; font-size: 40px; color: #16baaa; }
+#brandLargeIcon img { width: 48px; height: 48px; object-fit: contain; }
+#brandTabIcon { flex: 0 0 16px; color: #16baaa; }
+#brandTabIcon img { width: 16px; height: 16px; object-fit: contain; }
+.settings-page input[role="switch"] { appearance: none; -webkit-appearance: none; width: 42px; height: 24px; margin: 7px 0; border: 1px solid #ccc; border-radius: 14px; background: #ccc; cursor: pointer; vertical-align: middle; position: relative; }
+.settings-page input[role="switch"]::after { content: ''; position: absolute; width: 18px; height: 18px; background: #fff; border-radius: 50%; left: 2px; top: 2px; }
+.settings-page input[role="switch"]:checked { background: #16baaa; border-color: #16baaa; }
+.settings-page input[role="switch"]:checked::after { left: 20px; }
+.settings-page input[role="switch"] + .ck-field-tip { display: inline; margin-left: 10px; }
+.settings-page .settings-radio { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; margin-right: 20px; cursor: pointer; }
+.settings-radio input { accent-color: #16baaa; }
+.settings-page .ck-db-fields { display: none; }
+.settings-page .ck-db-fields.is-on { display: block; }
+.settings-page .ck-note { max-width: 780px; line-height: 1.8; font-size: 12px; margin: 18px 0; background: #fafafa; padding: 12px; border: 1px solid #e6e6e6; border-radius: 2px; overflow-wrap: anywhere; }
+.settings-page .ck-danger-note { color: #92500b; background: #fffaf2; border-color: #f0dfc3; }
+.settings-feedback { min-height: 20px; margin: 12px 0 0; color: #087b70; font-size: 13px; overflow-wrap: anywhere; }
+.settings-feedback.is-error { color: #c41230; }
+.settings-storage { margin: 12px 20px 0; border: 1px solid #e6e6e6; padding: 12px 16px; font-size: 12px; color: #888; }
+.settings-storage summary { color: #1686d2; cursor: pointer; }
+.settings-storage p { margin-top: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.settings-page :is(button, input, select, summary, [role="tabpanel"]):focus-visible { outline: 2px solid #1686d2; outline-offset: 2px; }
+@media (max-width: 1150px) { .settings-brand-layout { grid-template-columns: minmax(0,1fr); } .settings-preview { max-width: none; } .settings-preview-window { max-width: 440px; } }
+@media (max-width: 600px) {
+    .settings-tabs { padding: 0 4px; } .settings-tabs button { padding: 14px 12px; }
+    .settings-intro { padding: 12px; } .settings-page [role="tabpanel"] { margin: 0 12px; }
+    .settings-form-surface, .settings-preview { padding: 0 12px 12px; }
+    .settings-page .layui-form-label { float: none; display: block; width: auto; padding-top: 0; }
+    .settings-page .layui-input-block { margin-left: 0; }
+    .settings-page .layui-form-item .layui-input-inline { float: none; display: inline-block; margin: 0 8px 8px 0; vertical-align: middle; }
+    .settings-page .layui-form-mid { float: none; display: inline-block; margin: 0 8px 8px 0; padding: 4px 0 !important; }
+    .settings-icons > .layui-form-item { flex-basis: 100%; }
+    .settings-storage { margin: 12px; } .settings-page .ck-db-current { display: flex; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+    .settings-page .layui-input-block > .layui-btn { margin: 0 8px 8px 0; }
+}

@@ -1,5 +1,7 @@
 """Knowledge bindings reject unusable references at the API boundary."""
 import json
+import html
+import re
 import uuid
 
 from conftest import ApiCase
@@ -86,6 +88,23 @@ class TestKnowledgeBindingApi(ApiCase):
         resp = self.post_json('/api/admin/employees/%d' % self.employee_id, {'description': '更新简介'})
         assert resp.code == 200
         assert self._bindings() == [str(self.document_id)]
+
+    def test_knowledge_tool_option_is_visible_and_selection_round_trips(self):
+        from app.services.agent_service import _tools_for
+        response = self.get_json('/admin/employees')
+        assert response.code == 200
+        options = json.loads(html.unescape(re.search(r'data-options="([^"]*)"', response.body.decode()).group(1)))
+        assert next(option for option in options if option['id'] == 'campus_knowledge')['label'] == '校园知识库检索'
+        for selected in (['task', 'campus_knowledge'], ['task']):
+            response = self.post_json('/api/admin/employees/%d' % self.employee_id,
+                                      {'tools': selected})
+            assert response.code == 200
+            detail = json.loads(self.get_json('/api/admin/employees/%d' % self.employee_id).body)
+            # The edit API must retain the registered id rather than silently dropping it.
+            row = detail['row']
+            assert row['tools'] == selected
+            names = {getattr(tool, '__name__', '') for tool in _tools_for(row)}
+            assert ('campus_knowledge' in names) == ('campus_knowledge' in selected)
 
     def test_document_options_do_not_truncate_old_bindings(self):
         from app.models import intelligence

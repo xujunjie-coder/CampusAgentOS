@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [{"id": "settings-page", "current_revision": "v01", "artifacts": ["settings-desktop-v01.png"], "status": "delivered"}],
+  "approvals": [{"revision": "v01", "user_message": "可以", "date": "2026-12-03", "scope": "系统设置页v01布局及其余三个页签沿用同一风格实现"}]
+}

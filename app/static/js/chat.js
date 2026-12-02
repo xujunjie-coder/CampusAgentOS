@@ -196,6 +196,7 @@
 
     // ---------- DOM 引用与状态 ----------
     var app, messagesEl, scrollEl, formEl, inputEl, sendEl, xsrf;
+    var deepThinking = false;
     var streaming = false;
 
     // 任务10：数字助理选择器 DOM 与状态
@@ -232,6 +233,14 @@
     // 空状态欢迎屏（西华师大现代校园白蓝风 + 三大场景快捷提问卡）
     function showEmptyTip() {
         var name = currentAssistant ? currentAssistant.name : "华师小助手";
+        app.classList.toggle("is-temporary-empty", temporaryChat);
+        if (temporaryChat) {
+            messagesEl.innerHTML =
+                '<section class="chat-empty chat-temporary-empty" aria-labelledby="temporaryWelcomeTitle">' +
+                '  <h2 class="chat-welcome-title" id="temporaryWelcomeTitle">此刻想聊些什么？</h2>' +
+                '</section>';
+            return;
+        }
         messagesEl.innerHTML =
             '<div class="chat-empty">' +
             '  <div class="chat-welcome-emblem" aria-hidden="true">' +
@@ -290,9 +299,9 @@
     }
 
     // 返回一个 assistant 会话句柄，供流式增量写入；assistant 为本轮应答的数字助理（任务10，可空）
-    function addAssistantTurn(assistant) {
+    function addAssistantTurn(assistant, thinkingRequested) {
         var row = document.createElement("div");
-        row.className = "chat-msg chat-msg-assistant is-working";
+        row.className = "chat-msg chat-msg-assistant is-working" + (thinkingRequested ? " has-thinking" : "");
         row.setAttribute("aria-busy", "true");
         row.innerHTML =
             '<div class="chat-avatar chat-avatar-bot"><i class="fas fa-robot"></i></div>' +
@@ -306,6 +315,10 @@
             '    </div>' +
             '  </div>' +
             '  <div class="chat-sources-slot" hidden></div>' +
+            '  <details class="chat-thinking-process" hidden>' +
+            '    <summary><i class="far fa-lightbulb" aria-hidden="true"></i><strong>思考过程</strong><span class="chat-thinking-status"></span><i class="fas fa-chevron-down chat-thinking-caret" aria-hidden="true"></i></summary>' +
+            '    <div class="chat-thinking-content"></div>' +
+            '  </details>' +
             '  <section class="chat-team" aria-label="多智能体协作" hidden>' +
             '    <div class="chat-team-heading"><i class="fas fa-project-diagram" aria-hidden="true"></i><strong>多智能体协作</strong><span class="chat-team-count"></span></div>' +
             '    <div class="chat-team-coordinator"><i class="fas fa-robot" aria-hidden="true"></i><span>主助理 · 分派任务与汇总</span><span class="chat-team-phase" role="status"></span></div>' +
@@ -323,6 +336,15 @@
             "</div>";
         messagesEl.appendChild(row);
 
+        var thinkingEl = row.querySelector(".chat-thinking-process");
+        var thinkingContentEl = row.querySelector(".chat-thinking-content");
+        var thinkingStatusEl = row.querySelector(".chat-thinking-status");
+        if (thinkingRequested) {
+            thinkingEl.hidden = false;
+            thinkingEl.open = true;
+            thinkingStatusEl.textContent = "等待中";
+            thinkingContentEl.textContent = "正在等待模型返回思考内容…";
+        }
         var contentEl = row.querySelector(".chat-content");
         var bubbleEl = row.querySelector(".chat-bubble-assistant");
         var sourcesSlotEl = row.querySelector(".chat-sources-slot");
@@ -342,8 +364,8 @@
         var state = {
             answer: "",
             processCount: 0,
-            reasoningItem: null,
             reasoningText: "",
+            thinkingUnavailable: false,
             pendingTasks: new Map(),
             tasks: new Map(),
             finished: false,
@@ -470,24 +492,18 @@
                 updateTeam();
                 setProgress(state.pendingTasks.size ? state.pendingTasks.size + " 个子智能体协作中" : "正在整理协作结果");
             },
+            setThinkingStatus: function (data) {
+                if (!thinkingRequested || state.finished) return;
+                state.thinkingUnavailable = data.enabled === false;
+                thinkingStatusEl.textContent = state.thinkingUnavailable ? "普通模式" : "思考中";
+                if (!state.reasoningText && data.message) thinkingContentEl.textContent = data.message;
+            },
             appendReasoning: function (text) {
-                if (!text || state.finished) return;
-                if (!state.pendingTasks.size) setProgress("正在思考");
-                ensureProcessVisible();
-                // 思考过程合并进同一条时间线条目，持续累加文本
-                if (!state.reasoningItem) {
-                    state.processCount++;
-                    processCountEl.textContent = "(" + state.processCount + ")";
-                    var item = document.createElement("div");
-                    item.className = "chat-proc-item chat-proc-reasoning";
-                    item.innerHTML =
-                        '<span class="chat-proc-tag"><i class="fas fa-lightbulb"></i> 思考</span>' +
-                        '<span class="chat-proc-text"></span>';
-                    processListEl.appendChild(item);
-                    state.reasoningItem = item.querySelector(".chat-proc-text");
-                }
+                if (!thinkingRequested || !text || state.finished) return;
+                if (!state.pendingTasks.size) setProgress("正在深度思考");
                 state.reasoningText += text;
-                state.reasoningItem.textContent = state.reasoningText;
+                thinkingContentEl.textContent = state.reasoningText;
+                thinkingStatusEl.textContent = "思考中";
             },
             setSources: function (items) {
                 if (!sourcesSlotEl || !Array.isArray(items) || !items.length) return;
@@ -502,6 +518,7 @@
                 var list = document.createElement("div");
                 list.className = "chat-sources-list";
                 var hasSCSWikiSource = false;
+                var hasLocalSCSWikiMaterial = false;
                 items.forEach(function (src) {
                     if (!src) return;
                     var card = document.createElement("div");
@@ -510,6 +527,7 @@
                     head.className = "chat-source-head";
                     var titleEl = document.createElement("strong");
                     titleEl.textContent = src.title || "知识库文档";
+                    if (/^课程附件\s*[·•]/.test(titleEl.textContent)) hasLocalSCSWikiMaterial = true;
                     var sourceUrl = null;
                     try {
                         var parsedSource = new URL(src.source_url || "");
@@ -555,7 +573,7 @@
                 });
                 details.appendChild(summary);
                 details.appendChild(list);
-                if (hasSCSWikiSource) addSCSWikiAttribution(details);
+                if (hasSCSWikiSource || hasLocalSCSWikiMaterial) addSCSWikiAttribution(details);
                 sourcesSlotEl.replaceChildren(details);
                 sourcesSlotEl.hidden = false;
             },
@@ -576,6 +594,13 @@
             finish: function () {
                 if (state.finished) return;
                 state.finished = true;
+                if (thinkingRequested) {
+                    if (state.reasoningText) thinkingStatusEl.textContent = state.errorShown ? "已中断" : "已完成";
+                    else if (!state.thinkingUnavailable) {
+                        thinkingStatusEl.textContent = state.errorShown ? "已中断" : "未返回";
+                        thinkingContentEl.textContent = state.errorShown ? "本轮已中断，未收到思考内容。" : "本次未返回思考内容。";
+                    }
+                }
                 state.pendingTasks.forEach(function (card) {
                     card.dataset.status = "interrupted";
                     card.querySelector(".chat-child-status").textContent = "已中断";
@@ -843,9 +868,20 @@
         temporaryChat = enabled;
         temporaryHistory = [];
         $("temporaryChatBtn").setAttribute("aria-pressed", String(enabled));
-        $("temporaryChatHint").hidden = !enabled;
+        app.classList.toggle("is-temporary", enabled);
+        if (!enabled) app.classList.remove("is-temporary-empty");
+        $("chatHeaderTitle").innerHTML = enabled
+            ? '<i class="fas fa-user-clock" aria-hidden="true"></i> 临时对话'
+            : '<i class="fas fa-graduation-cap" aria-hidden="true"></i> 智慧校园对话大厅';
+        $("chatHeaderTip").textContent = enabled
+            ? "不保存记录"
+            : "勤奋 · 求实 · 敬业 · 创新";
+        $("exitTemporaryBtn").hidden = !enabled;
         var exportButton = $("exportPdfBtn");
-        if (exportButton) exportButton.disabled = enabled;
+        if (exportButton) {
+            exportButton.disabled = enabled;
+            exportButton.hidden = enabled;
+        }
     }
 
     function newSession(temporary) {
@@ -1047,6 +1083,7 @@
         if (streaming || sessionChanging || sessionArchived) return;
         text = (text || "").trim();
         if (!text) return;
+        clearEmptyTipIfNeeded();
 
         // 成员 D（任务2）：「@音乐 xxx」前缀拦截 → 本地曲库点歌，不走模型对话
         var musicMatch = text.match(/^@音乐\s*([\s\S]*)$/);
@@ -1058,13 +1095,13 @@
             return;
         }
 
-        clearEmptyTipIfNeeded();
         addUserMessage(text);
         inputEl.value = "";
         autosize();
 
         var temporaryAnswer = "";
-        var turn = addAssistantTurn(currentAssistant);
+        var thinkingRequested = deepThinking;
+        var turn = addAssistantTurn(currentAssistant, thinkingRequested);
         scrollToBottom();
         streaming = true;
         setBusy(true);
@@ -1084,6 +1121,7 @@
                 // 任务10：带上输入区选定的数字助理（无选定项时后端沿用已保存助理/默认员工）
                 body: JSON.stringify({
                     message: text,
+                    thinking: thinkingRequested,
                     session_id: sessionId,
                     temporary: temporaryChat,
                     history: temporaryChat ? temporaryHistory.slice(-16) : undefined,
@@ -1162,6 +1200,8 @@
             turn.addTool((data && data.name) || "tool", data && data.arguments, data && data.call_id);
         } else if (ev === "tool_result" && data) {
             turn.finishTool(data.call_id, data.status, data.result);
+        } else if (ev === "thinking" && data) {
+            turn.setThinkingStatus(data);
         } else if (ev === "reasoning") {
             turn.appendReasoning((data && data.text) || (typeof data === "string" ? data : ""));
         } else if (ev === "assistant") {
@@ -1183,14 +1223,17 @@
     }
 
     function clearEmptyTipIfNeeded() {
+        app.classList.remove("is-temporary-empty");
         var tip = messagesEl.querySelector(".chat-empty");
         if (tip) messagesEl.innerHTML = "";
     }
 
     function setBusy(busy) {
         sendEl.disabled = busy || sessionChanging || sessionArchived;
+        if ($("deepThinkingBtn")) $("deepThinkingBtn").disabled = busy || sessionChanging || sessionArchived;
         inputEl.disabled = sessionArchived;
-        inputEl.placeholder = sessionArchived ? "恢复会话后可继续对话" : "请输入你想了解的校园问题...";
+        inputEl.placeholder = sessionArchived ? "恢复会话后可继续对话" :
+            (temporaryChat ? "发送消息…" : "请输入你想了解的校园问题...");
         var sessionList = $("chatSessionList");
         if (sessionList) sessionList.classList.toggle("is-busy", busy || sessionChanging);
         sendEl.classList.toggle("is-busy", busy);
@@ -1226,7 +1269,8 @@
                 if (m.role === "user") {
                     addUserMessage(m.content);
                 } else if (m.role === "assistant") {
-                    var turn = addAssistantTurn(historyAssistant(m));
+                    var turn = addAssistantTurn(historyAssistant(m), !!m.thinking_requested);
+                    if (m.reasoning_content) turn.appendReasoning(m.reasoning_content);
                     if (m.content) turn.appendDelta(m.content);
                     if (m.is_partial) {
                         turn.showError(sessionArchived ? "这条回复曾中断。" :
@@ -1269,6 +1313,11 @@
         asst.name = $("chatAsstName");
         asst.tip = $("chatAsstTip");
         bindAssistantPicker();
+        $("deepThinkingBtn").addEventListener("click", function () {
+            if (streaming || sessionChanging || sessionArchived) return;
+            deepThinking = !deepThinking;
+            this.setAttribute("aria-pressed", String(deepThinking));
+        });
 
         formEl.addEventListener("submit", function (e) {
             e.preventDefault();
@@ -1317,6 +1366,14 @@
             newSession(true);
             setArchiveList(false);
             loadSessions();
+            inputEl.focus();
+        });
+        $("exitTemporaryBtn").addEventListener("click", function () {
+            if (streaming || sessionChanging) return;
+            newSession();
+            setArchiveList(false);
+            loadSessions();
+            inputEl.focus();
         });
 
         var exportBtn = $("exportPdfBtn");

@@ -97,6 +97,15 @@ class ChatHandler(BaseHandler):
             self.write_json({"detail": "会话编号无效"}, status=400)
             return
         temporary = payload.get("temporary", False)
+        presentation = payload.get("presentation", False)
+        thinking = payload.get("thinking", False)
+        if not isinstance(thinking, bool):
+            self.write_json({"detail": "深度思考标记无效"}, status=400)
+            return
+        thinking = thinking and not presentation
+        if not isinstance(presentation, bool):
+            self.write_json({"detail": "播报模式标记无效"}, status=400)
+            return
         if not isinstance(temporary, bool):
             self.write_json({"detail": "临时对话标记无效"}, status=400)
             return
@@ -144,12 +153,17 @@ class ChatHandler(BaseHandler):
         pending_tasks = set()
         collaboration_deadline = None
         partial_answer = []
+        reasoning_parts = []
         saved = False
         error_message = None
         try:
             async with deadline:
                 await self.send_event("assistant", assistant_brief(employee))
                 options = {"collaboration": True} if collaboration else {}
+                if presentation:
+                    options["presentation"] = True
+                if thinking:
+                    options["thinking"] = True
                 events = stream_answer(message, username, employee, history=history, **options)
                 async with aclosing(_with_heartbeat(events)) as updates:
                     async for event in updates:
@@ -180,7 +194,11 @@ class ChatHandler(BaseHandler):
                                                                   "call_id": event.get("call_id"),
                                                                   "status": event["status"],
                                                                   "result": event.get("result", "")})
-                        elif etype == "reasoning":
+                        elif etype == "thinking" and thinking:
+                            await self.send_event("thinking", {"enabled": bool(event.get("enabled")),
+                                                                "message": event.get("message", "")})
+                        elif etype == "reasoning" and thinking:
+                            reasoning_parts.append(event["text"])
                             await self.send_event("reasoning", {"text": event["text"]})
                         elif etype == "notice":
                             await self.send_event("notice", {"text": event["text"]})
@@ -192,7 +210,9 @@ class ChatHandler(BaseHandler):
                                 # 任务10：记录应答助理身份，历史回放时按发言人渲染
                                 if not temporary:
                                     MessageRepository.save_turn(username, session_id, message, answer,
-                                                                employee_id, employee_name)
+                                                                employee_id, employee_name,
+                                                                thinking_requested=thinking,
+                                                                reasoning_content="".join(reasoning_parts))
                                 saved = True
 
 
@@ -216,7 +236,9 @@ class ChatHandler(BaseHandler):
             if not saved and not temporary:
                 try:
                     MessageRepository.save_turn(username, session_id, message, "".join(partial_answer),
-                                                employee_id, employee_name, partial=True)
+                                                employee_id, employee_name, partial=True,
+                                                thinking_requested=thinking,
+                                                reasoning_content="".join(reasoning_parts))
                 except Exception:
                     logging.exception("Failed to save interrupted chat turn")
             self._stream_task = None

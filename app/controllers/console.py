@@ -37,25 +37,27 @@ URL_SETTINGS = "/admin/settings"
 
 # 工具注册表展示元数据：id 必须与 services/agent_service.py 的 TOOL_REGISTRY / CAMPUS_TOOLS / _tools_for 对齐
 TOOL_META = {
-    "weather": {"name": "天气查询", "kind": "内置工具", "provider": "agentica · WeatherTool",
+    "weather": {"summary": "按城市查询实时天气", "name": "天气查询", "kind": "内置工具", "provider": "agentica · WeatherTool",
                 "desc": "按城市返回实时天气，供数字员工在对话中按需调用"},
-    "todo": {"name": "待办管理", "kind": "内置工具", "provider": "agentica · BuiltinTodoTool",
+    "todo": {"summary": "创建和查看待办事项", "name": "任务清单", "kind": "内置工具", "provider": "agentica · BuiltinTodoTool",
              "desc": "为当前用户创建/查看待办，写入 agentica workspaces 工作空间"},
-    "task": {"name": "任务管理", "kind": "内置工具", "provider": "agentica · BuiltinTaskTool",
-             "desc": "为当前用户创建任务与子任务，支撑多轮任务型对话"},
-    "memory": {"name": "长期记忆", "kind": "内置工具", "provider": "agentica · BuiltinMemoryTool",
+    "task": {"summary": "拆分问题并汇总子任务结果", "name": "子智能体委派", "kind": "内置工具", "provider": "CampusAgentOS · CampusTaskTool",
+             "desc": "拆分独立问题并委派校园资料子任务，汇总查询结果"},
+    "memory": {"summary": "保存和读取用户偏好", "name": "长期记忆", "kind": "内置工具", "provider": "agentica · BuiltinMemoryTool",
                "desc": "在用户级工作空间内做长期记忆读写，跨会话保持偏好"},
-    "warehouse": {"name": "数仓检索", "kind": "数据工具", "provider": "本地 warehouse_data",
+    "warehouse": {"summary": "检索已入库资讯正文", "name": "数仓检索", "kind": "数据工具", "provider": "本地 warehouse_data",
                   "desc": "按关键词检索已入库正文（status=2），把站内数据作为对话依据"},
-    "mcp_search": {"name": "网络搜索", "kind": "MCP", "provider": "/mcp/news",
+    "campus_knowledge": {"summary": "检索助理已绑定知识文档", "name": "校园知识库检索", "kind": "数据工具", "provider": "CampusAgentOS · 绑定知识文档",
+                         "desc": "检索当前助理已绑定的知识文档与课程资料；需勾选工具并绑定知识文档后使用"},
+    "mcp_search": {"summary": "检索公开新闻与原文来源", "name": "MCP 网络搜索", "kind": "MCP", "provider": "/mcp/news",
                    "desc": "经 MCP 通道检索公开新闻（优先国内可达 RSS 源），补齐站外实时信息"},
-    "campus_shuttle": {"name": "校园班车查询", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
+    "campus_shuttle": {"summary": "查看校车站点与接驳参考", "name": "校园班车查询", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
                        "desc": "查询华凤校区、北湖校区及都京方向通勤校车停靠点与公交接驳参考"},
-    "campus_calendar": {"name": "校历与考试周", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
+    "campus_calendar": {"summary": "查看学期和考试参考节点", "name": "校历与考试周", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
                         "desc": "按今日日期动态计算本学期阶段、选课、四六级与期末考试周参考节点"},
-    "campus_gpa": {"name": "绩点与奖学金测算", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
+    "campus_gpa": {"summary": "计算参考绩点与奖学金条件", "name": "绩点与奖学金测算", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
                    "desc": "解析成绩单并计算 4.0/5.0 制参考 GPA，同步匹配国奖/励志/校奖条件"},
-    "campus_directory": {"name": "校内办事黄页", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
+    "campus_directory": {"summary": "查找办事部门与联系方式", "name": "校内办事黄页", "kind": "校园工具", "provider": "CampusAgentOS · CWNU",
                          "desc": "检索教务、资助、就业、图书馆、报修、校园网及心理危机热线"},
 }
 
@@ -393,7 +395,7 @@ def _registry_snapshot() -> dict:
     except Exception:  # agentica 未装时不阻断页面，按元数据兜底
         ids = [k for k in TOOL_META if k in ("weather", "todo", "task", "memory")]
     ids = ids + [
-        k for k in ("warehouse", "mcp_search", "campus_shuttle", "campus_calendar", "campus_gpa", "campus_directory")
+        k for k in ("warehouse", "campus_knowledge", "mcp_search", "campus_shuttle", "campus_calendar", "campus_gpa", "campus_directory")
         if k not in ids
     ]
 
@@ -423,6 +425,7 @@ def _registry_snapshot() -> dict:
         bound = [e for e in employees if tid in e["tools"]]
         tools.append({
             "id": tid, "name": meta["name"], "kind": meta["kind"],
+            "summary": meta.get("summary", ""),
             "provider": meta["provider"], "desc": meta["desc"],
             "bound_count": len(bound), "bound": [{"id": e["id"], "name": e["name"]} for e in bound],
         })

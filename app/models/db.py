@@ -1062,6 +1062,10 @@ def init_db():
         _seed_default_employee(conn)
         _add_column_if_missing(conn, "messages", "session_id TEXT NOT NULL DEFAULT 'default'")
         _add_column_if_missing(conn, "messages", "is_partial INTEGER NOT NULL DEFAULT 0")
+        _add_column_if_missing(conn, "messages", "thinking_requested INTEGER NOT NULL DEFAULT 0")
+        # MEDIUMTEXT is accepted by SQLite and avoids MySQL's VARCHAR(255) translation.
+        # Nullable keeps inserts by older callers compatible on both databases.
+        _add_column_if_missing(conn, "messages", "reasoning_content MEDIUMTEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(username, session_id, id)")
         conn.execute('''CREATE TABLE IF NOT EXISTS knowledge_documents
             (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, model TEXT NOT NULL,
@@ -1181,6 +1185,8 @@ def init_db():
             origin_created_at TEXT NOT NULL DEFAULT '',
             archived_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')))''')
         conn.execute('''CREATE INDEX IF NOT EXISTS idx_message_archives_username ON message_archives (username)''')
+        _add_column_if_missing(conn, "message_archives", "thinking_requested INTEGER NOT NULL DEFAULT 0")
+        _add_column_if_missing(conn, "message_archives", "reasoning_content MEDIUMTEXT")
         # 存量库补种「系统运维 / 定时任务」菜单 + 预置内置运维任务（按 name 幂等）
         _seed_task_menu(conn)
         _seed_default_tasks(conn)

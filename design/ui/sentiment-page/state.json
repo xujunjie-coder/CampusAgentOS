@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [
+    {
+      "id": "sentiment-page",
+      "current_revision": "v01",
+      "status": "delivered",
+      "artifacts": [
+        "sentiment-desktop-v01.png"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "user_message": "可以",
+      "revision": "v01",
+      "date": "2026-12-03",
+      "scope": "智能舆情桌面设计与交互"
+    }
+  ]
+}

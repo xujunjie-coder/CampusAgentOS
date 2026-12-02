@@ -1,214 +1,44 @@
-/*
- * employees.css —— 数字员工管理橱窗样式（西华师大现代学院白蓝体系）
- * 一行 4 列（≤1400px 降 2 列、≤900px 降 1 列），每页 12 条
- */
-
-/* ---------- 功能区微调 ---------- */
-.emp-toolbar .emp-status-filter {
-    width: 150px;
-}
-
-/* ---------- 橱窗网格：一行 4 列 ---------- */
-.emp-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 14px;
-}
-
-.emp-grid-empty {
-    grid-column: 1 / -1;
-    padding: 70px 0;
-    text-align: center;
-    color: var(--ink-4, #94a3b8);
-    font-size: 14px;
-    background: #fff;
-    border: 1px dashed var(--border-strong, #d0d9e6);
-    border-radius: 12px;
-}
-
-.emp-grid-empty i { margin-right: 6px; }
-
-/* ---------- 数字员工卡片 ---------- */
-.emp-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    background: var(--surface-card, #ffffff);
-    border: 1px solid var(--border-subtle, #e5eaf2);
-    border-radius: 12px;
-    padding: 18px 18px 12px;
-    overflow: hidden;
-    box-shadow: var(--shadow-card);
-    transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out), border-color 180ms var(--ease-out);
-}
-
-.emp-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2.5px;
-    background: var(--cwnu-navy, #003087);
-}
-
-.emp-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--cwnu-navy-border, #ccdcf5);
-    box-shadow: var(--shadow-hover);
-}
-
-.emp-card.is-disabled { opacity: 0.65; }
-.emp-card.is-disabled::before { background: #cbd5e1; }
-
-/* 头部：头像 + 名称 + 启停开关 */
-.emp-card-head { display: flex; align-items: center; gap: 12px; }
-
-.emp-avatar {
-    flex: 0 0 44px;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--cwnu-navy, #003087);
-    background: var(--cwnu-navy-soft, #eef3fb);
-    border: 1px solid var(--cwnu-navy-border, #ccdcf5);
-    font-size: 18px;
-}
-
-.emp-card.is-disabled .emp-avatar {
-    background: #f1f5f9;
-    border-color: #e2e8f0;
-    color: var(--ink-4, #94a3b8);
-}
-
+/* Digital employee list: compact cards using the existing classic admin tokens. */
+.emp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--border-subtle); border-radius: 2px; box-shadow: none; }
+.emp-toolbar .admin-search { width: 330px; max-width: 330px; min-width: 180px; flex: 1 1 220px; }
+.emp-toolbar .emp-status-filter { width: 140px; }
+.emp-toolbar .layui-btn { margin: 0; }
+.emp-toolbar #empAdd { margin-left: auto; }
+.emp-list-summary { margin: 18px 0 12px; color: var(--ink-3); font-size: 13px; }
+.emp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.emp-grid:has(.emp-more[open]) { position: relative; z-index: 11; }
+.emp-grid-empty { grid-column: 1 / -1; padding: 48px 20px; text-align: center; color: var(--ink-3); font-size: 14px; background: #fff; border: 1px solid var(--border-subtle); border-radius: 2px; }
+.emp-grid-empty button { display: block; margin: 14px auto 0; padding: 7px 12px; border: 1px solid var(--border-strong); background: #fff; color: var(--cwnu-navy); border-radius: 2px; cursor: pointer; font: inherit; }
+.emp-card { position: relative; display: flex; flex-direction: column; min-height: 204px; min-width: 0; box-sizing: border-box; padding: 18px; background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 2px; box-shadow: none; }
+.emp-card:has(.emp-more[open]) { z-index: 20; }
+.emp-card-head { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; }
+.emp-avatar { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; background: var(--cwnu-navy-soft); color: var(--cwnu-navy); font-size: 18px; border-radius: 2px; }
 .emp-title-wrap { flex: 1; min-width: 0; }
-
-.emp-name {
-    font-size: 15.5px;
-    font-weight: 700;
-    color: var(--ink-1, #0f172a);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.emp-badges {
-    margin-top: 4px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
-}
-
-.emp-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: #f1f5f9;
-    color: var(--ink-2, #334155);
-    white-space: nowrap;
-}
-
-.emp-badge.default { color: var(--cwnu-crimson, #c41230); background: var(--cwnu-crimson-soft, #fdf2f4); }
-.emp-badge.tools { color: var(--cwnu-navy, #003087); background: var(--cwnu-navy-soft, #eef3fb); }
-.emp-badge.md { color: var(--cwnu-teal, #0f766e); background: var(--cwnu-teal-soft, #ecfdf5); }
-.emp-badge.rag { color: #0369a1; background: #f0f9ff; }
-.emp-switch { flex: 0 0 auto; }
-.emp-switch .layui-form-switch { margin-top: 0; }
-
-/* 简介与提示词预览 */
-.emp-desc {
-    margin-top: 10px;
-    font-size: 12.5px;
-    color: var(--ink-3, #64748b);
-    line-height: 1.55;
-    height: 38px;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-}
-
-.emp-instr-preview {
-    margin-top: 8px;
-    padding: 8px 10px;
-    background: var(--surface-subtle, #f8fafc);
-    border: 1px solid #edf2f7;
-    border-radius: 8px;
-    font-size: 11.5px;
-    color: var(--ink-2, #334155);
-    line-height: 1.6;
-    height: 52px;
-    overflow: hidden;
-}
-
-.emp-instr-preview .t {
-    color: var(--ink-4, #94a3b8);
-    font-size: 10.5px;
-    display: block;
-    margin-bottom: 2px;
-}
-
-/* 配置信息行 */
-.emp-meta {
-    margin-top: 8px;
-    font-size: 11px;
-    color: var(--ink-3, #64748b);
-    display: grid;
-    gap: 3px;
-}
-
-.emp-meta-row { display: flex; gap: 6px; min-width: 0; }
-.emp-meta-row .k { flex: 0 0 auto; color: var(--ink-4, #94a3b8); }
-.emp-meta-row .v {
-    flex: 1;
-    min-width: 0;
-    font-family: Consolas, "Courier New", monospace;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* 底部快捷操作 */
-.emp-actions {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #f1f5f9;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.emp-actions .layui-btn { height: 28px; line-height: 28px; font-size: 12px; padding: 0 10px; }
-.emp-actions .spacer { flex: 1; }
-
-.emp-act-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    border: 1px solid var(--border-subtle, #e5eaf2);
-    background: #fff;
-    color: var(--ink-3, #64748b);
-    cursor: pointer;
-    transition: all 140ms var(--ease-out);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12.5px;
-}
-
-.emp-act-icon:hover { color: var(--cwnu-navy, #003087); border-color: var(--cwnu-navy-border, #ccdcf5); background: var(--cwnu-navy-soft, #eef3fb); }
-.emp-act-icon.danger:hover { color: var(--cwnu-crimson, #c41230); border-color: #fecdd3; background: #fdf2f4; }
-.emp-act-icon.star:hover { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+.emp-name { margin: 0; color: var(--ink-1); font-size: 16px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.emp-default-label { display: inline-flex; align-items: center; gap: 4px; color: #ff5722; font-size: 12px; margin-top: 3px; }
+.emp-default-label i { font-size: 11px; }
+.emp-switch { flex: none; }
+.emp-switch .layui-form-switch { margin: 0; }
+.emp-desc { margin: 12px 0 0; min-height: 40px; line-height: 1.5; color: var(--ink-3); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.emp-card-summary { margin: 8px 0 0; color: var(--ink-3); font-size: 12px; line-height: 1.5; }
+.emp-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.emp-card-summary + .emp-actions { margin-top: 14px; }
+.emp-config-link { border: 0; padding: 3px 0; background: transparent; color: #1e9fff; cursor: pointer; font: inherit; font-size: 14px; }
+.emp-config-link:hover { text-decoration: underline; }
+.emp-more { position: relative; }
+.emp-more summary { list-style: none; cursor: pointer; color: var(--ink-3); padding: 0 4px; font-size: 20px; line-height: 28px; }
+.emp-more summary::-webkit-details-marker { display: none; }
+.emp-more-menu { position: absolute; z-index: 10; right: 0; top: calc(100% + 4px); min-width: 116px; padding: 4px; background: #fff; border: 1px solid var(--border-subtle); border-radius: 2px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+.emp-more.opens-up .emp-more-menu { top: auto; bottom: calc(100% + 4px); }
+.emp-more-menu button { display: block; width: 100%; padding: 8px 12px; text-align: left; white-space: nowrap; border: 0; background: #fff; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.emp-more-menu button:hover { background: var(--surface-subtle); }
+.emp-more-menu .emp-delete-action { color: #ff5722; }
+.emp-card.is-disabled .emp-avatar { color: var(--ink-4); background: var(--surface-subtle); }
+.emp-card.is-disabled .emp-name { color: var(--ink-3); }
+.emp-card :is(button, summary):focus-visible { outline: 2px solid var(--cwnu-navy); outline-offset: 2px; }
+.emp-list-pager { margin-top: 20px; justify-content: flex-end; border: 1px solid var(--border-subtle); border-radius: 2px; box-shadow: none; }
+.emp-list-pager[hidden] { display: none; }
+.emp-list-pager .layui-laypage { margin: 0; }
 
 /* ---------- 新增/编辑弹层表单 ---------- */
 .emp-form { padding: 16px 20px 4px; }
@@ -384,6 +214,99 @@
 .emp-md-preview a { color: var(--cwnu-navy, #003087); text-decoration: none; }
 
 /* ---------- workspace 文件浏览弹层 ---------- */
+/* Approved v02: scoped layout changes, inheriting the existing classic admin skin. */
+.emp-config-layer.layui-layer { display: flex; flex-direction: column; max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px); border-radius: 2px; }
+.emp-config-layer > .layui-layer-title, .emp-config-layer > .layui-layer-btn { flex: none; }
+.emp-config-layer > .layui-layer-content { flex: 1; min-height: 0; height: auto !important; overflow: hidden; }
+.emp-config-layer > .layui-layer-btn { border-top: 1px solid var(--border-subtle); padding: 12px 20px; }
+.emp-config-layer .layui-layer-btn0[aria-disabled="true"] { opacity: .6; cursor: wait; }
+.emp-config-layer .emp-config-form { display: flex; flex-direction: column; height: 100%; padding: 0; color: var(--ink-1); box-sizing: border-box; }
+.emp-config-form [hidden] { display: none !important; }
+.emp-config-identity { display: grid; grid-template-columns: 64px minmax(0, 1fr) 170px; gap: 14px 24px; flex: none; padding: 20px 24px; }
+.emp-avatar-menu { grid-row: 1 / 3; position: relative; }
+.emp-avatar-menu summary { display: flex; flex-direction: column; align-items: center; gap: 5px; list-style: none; cursor: pointer; font-size: 12px; color: var(--cwnu-navy); }
+.emp-avatar-menu summary::-webkit-details-marker, .emp-config-files summary::-webkit-details-marker, .emp-md-more summary::-webkit-details-marker { display: none; }
+.emp-config-avatar { width: 48px; height: 48px; display: grid; place-items: center; font-size: 24px; color: var(--ink-3); border: 1px solid var(--border-strong); border-radius: 2px; background: var(--surface-subtle); }
+.emp-avatar-menu .emp-icon-picker { position: absolute; z-index: 12; top: calc(100% + 6px); left: 0; display: grid; grid-template-columns: repeat(4, 36px); gap: 6px; padding: 10px; background: #fff; border: 1px solid var(--border-subtle); box-shadow: var(--shadow-card); }
+.emp-avatar-menu .emp-icon-opt { width: 36px; height: 36px; border-radius: 2px; }
+.emp-config-field { display: flex; align-items: center; gap: 16px; min-width: 0; margin-bottom: 16px; }
+.emp-config-field > label { flex: 0 0 64px; font-size: 14px; }
+.emp-config-field > input { min-width: 0; min-height: 38px; flex: 1 1 auto; }
+.emp-config-identity .emp-config-field { margin: 0; }
+.emp-config-enabled { display: flex; align-items: center; justify-content: flex-end; gap: 16px; font-size: 14px; }
+.emp-config-enabled .layui-form-switch, .emp-config-memory-row .layui-form-switch { margin: 0; }
+.emp-config-description { grid-column: 2 / 4; }
+.emp-config-tabs { display: flex; flex: none; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--border-subtle); }
+.emp-config-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-2); padding: 10px 20px; font: inherit; font-size: 14px; cursor: pointer; }
+.emp-config-tabs button[aria-selected="true"] { border-bottom-color: var(--cwnu-navy); color: var(--cwnu-navy); font-weight: 600; }
+.emp-config-tabs button:hover { background: var(--surface-subtle); }
+.emp-config-panels { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px; }
+.emp-config-panel { min-height: 100%; box-sizing: border-box; }
+#emp-panel-prompt { display: flex; flex-direction: column; height: 100%; min-height: 380px; }
+.emp-config-section-head { margin-bottom: 16px; }
+.emp-config-section-head h3 { margin: 0; font-size: 16px; line-height: 1.5; font-weight: 600; }
+.emp-config-section-head p { margin-top: 3px; color: var(--ink-3); font-size: 12px; }
+.emp-config-form .tip { color: var(--ink-3); font-size: 12px; line-height: 1.6; }
+.emp-config-form .layui-input { border-radius: 2px; font-size: 14px; }
+.emp-config-form .emp-md-editor { display: flex; flex-direction: column; flex: 1; min-height: 220px; border-radius: 2px; overflow: visible; }
+.emp-config-form .emp-md-bar { border-radius: 2px 2px 0 0; background: var(--surface-subtle); }
+.emp-config-form .emp-md-bar button { border-radius: 2px; }
+.emp-config-form .emp-md-area { height: auto; min-height: 180px; flex: 1; }
+.emp-config-form .emp-md-area textarea, .emp-config-form .emp-md-preview { font-family: inherit; font-size: 14px; line-height: 1.8; padding: 16px; }
+.emp-config-form .emp-md-preview { background: #fff; }
+.emp-md-more { position: relative; }
+.emp-md-more summary { cursor: pointer; list-style: none; padding: 0 8px; color: var(--ink-3); }
+.emp-md-more > div { position: absolute; top: calc(100% + 8px); left: 0; width: 180px; padding: 8px; background: #fff; border: 1px solid var(--border-subtle); box-shadow: var(--shadow-card); z-index: 10; display: flex; flex-wrap: wrap; }
+.emp-config-files { flex: none; margin-top: 16px; border: 1px solid var(--border-subtle); border-radius: 2px; }
+.emp-config-files > summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; list-style: none; cursor: pointer; font-size: 13px; }
+.emp-config-files > summary > i:last-child { margin-left: auto; font-size: 11px; color: var(--ink-3); }
+.emp-config-files[open] > summary > i:last-child { transform: rotate(180deg); }
+#empLinkedCount { color: var(--ink-3); font-size: 12px; font-weight: 400; margin-left: 8px; }
+.emp-config-file-body { padding: 0 14px 14px; }
+.emp-config-file-body .emp-ws-row { margin-top: 8px; }
+.emp-config-file-body .emp-ws-row input { min-width: 0; }
+.emp-config-form .emp-linked-chip { border-radius: 2px; }
+.emp-config-form .emp-linked-chip .x { border: 0; padding: 0 2px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.emp-config-knowledge-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; }
+.emp-config-documents, .emp-config-tool-section { min-width: 0; }
+.emp-config-tool-section { border-left: 1px solid var(--border-subtle); padding-left: 24px; }
+.emp-config-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#empKnowledgeCount { font-size: 12px; color: var(--ink-3); }
+.emp-config-form .emp-knowledge-list { display: block; max-height: 340px; margin: 12px 0; padding: 0; }
+.emp-config-form .emp-knowledge-option { border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding: 12px 10px; font-size: 14px; color: var(--ink-1); }
+.emp-config-form .emp-knowledge-option.on { background: var(--cwnu-navy-soft); }
+.emp-config-form .emp-knowledge-option > i { color: var(--ink-3); }
+.emp-config-form .emp-tools { display: block; }
+.emp-config-form .emp-tool-chip { border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: #fff; min-height: 40px; padding: 9px 8px; font-size: 14px; color: var(--ink-1); }
+.emp-config-form .emp-tool-chip.on > i { color: var(--ink-3); }
+.emp-config-form .emp-tool-chip:hover { background: var(--surface-subtle); }
+.emp-config-form .emp-knowledge-option:focus-within, .emp-config-form .emp-tool-chip:focus-within { outline-offset: -2px; }
+.emp-config-memory-head { margin-top: 32px; }
+.emp-config-memory-row { display: flex; align-items: center; gap: 24px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); max-width: 500px; }
+.emp-config-memory-row > span { flex: 1; }
+.emp-config-form :is(button, summary, input):focus-visible { outline: 2px solid var(--cwnu-navy); outline-offset: -2px; }
+@media (max-width: 700px) {
+    .emp-config-identity { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding: 16px; }
+    .emp-avatar-menu { grid-row: 1 / 4; }
+    .emp-config-enabled { grid-column: 2; justify-content: flex-start; }
+    .emp-config-description { grid-column: 2; }
+    .emp-config-field { flex-direction: column; align-items: stretch; gap: 6px; }
+    .emp-config-field > label { flex-basis: auto; }
+    .emp-config-tabs { padding: 0 12px; gap: 0; }
+    .emp-config-tabs button { flex: 1; padding: 10px 6px; font-size: 13px; }
+    .emp-config-panels { padding: 16px; }
+    .emp-config-knowledge-grid { grid-template-columns: minmax(0, 1fr); }
+    .emp-config-tool-section { border-left: 0; border-top: 1px solid var(--border-subtle); padding: 20px 0 0; }
+    .emp-config-form .emp-md-area { height: 260px; }
+    #emp-panel-prompt { height: auto; }
+    .emp-config-form .emp-md-bar { gap: 2px; flex-wrap: wrap; }
+    .emp-config-form .emp-md-bar .spacer { flex-basis: 100%; }
+    .emp-config-form .emp-md-editor.split .emp-md-area { flex-direction: column; height: 440px; }
+    .emp-config-form .emp-md-editor.split .emp-md-area > * { min-height: 180px; }
+    .emp-config-form .emp-ws-row { flex-wrap: wrap; }
+    .emp-config-files summary { flex-wrap: wrap; }
+}
+
 .emp-browse { padding: 12px 16px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
 .emp-browse-path { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12.5px; color: var(--ink-2, #334155); }
 .emp-browse-path code { font-family: Consolas, monospace; background: var(--cwnu-navy-soft, #eef3fb); color: var(--cwnu-navy, #003087); padding: 3px 8px; border-radius: 6px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -416,11 +339,15 @@
 .emp-icon-opt:hover { border-color: var(--cwnu-navy-border, #ccdcf5); color: var(--cwnu-navy, #003087); }
 .emp-icon-opt.on { border-color: var(--cwnu-navy, #003087); background: var(--cwnu-navy-soft, #eef3fb); color: var(--cwnu-navy, #003087); box-shadow: 0 0 0 2px rgba(0, 48, 135, 0.12); }
 
-/* ---------- 响应式：中屏 2 列、窄屏 1 列 ---------- */
-@media (max-width: 1400px) {
-    .emp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 900px) {
-    .emp-grid { grid-template-columns: 1fr; }
+/* List layout follows available card width; editor responsiveness remains scoped above. */
+@media (min-width: 1800px) { .emp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1150px) { .emp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+    .emp-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .emp-toolbar { padding: 12px; }
+    .emp-toolbar .admin-search { flex-basis: 100%; width: 100%; max-width: none; }
     .emp-toolbar .emp-status-filter { width: 120px; }
+    .emp-toolbar #empAdd { margin-left: 0; }
+    .emp-card { padding: 16px; }
+    .emp-list-pager .layui-laypage-skip { display: none; }
 }

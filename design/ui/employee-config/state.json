@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [
+    {
+      "id": "employee-config",
+      "current_revision": "v02",
+      "status": "delivered",
+      "artifacts": [
+        "employee-config-prompt-desktop-v02.png",
+        "employee-config-knowledge-desktop-v02.png"
+      ],
+      "implementation_screenshots": [
+        "../../../outputs/employee-config-ui/prompt-desktop.png",
+        "../../../outputs/employee-config-ui/knowledge-desktop.png",
+        "../../../outputs/employee-config-ui/advanced-desktop.png",
+        "../../../outputs/employee-config-ui/prompt-mobile-320.png",
+        "../../../outputs/employee-config-ui/knowledge-mobile-320.png"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "page_ids": [
+        "employee-config"
+      ],
+      "revision": "v02",
+      "scope": "按v02保留后台风格实现三页签配置弹窗",
+      "user_message": "可以"
+    }
+  ],
+  "superseded_revisions": [
+    {
+      "revision": "v01",
+      "reason": "用户要求保留后台风格，拒绝白蓝换肤方向"
+    }
+  ]
+}

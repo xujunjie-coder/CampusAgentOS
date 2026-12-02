@@ -44,14 +44,14 @@ class MessageRepository:
         with get_connection() as conn:
             if archived:
                 rows = conn.execute(
-                    """SELECT id, username, role, content, employee_id, employee_name, is_partial,
+                    """SELECT id, username, role, content, employee_id, employee_name, is_partial, thinking_requested, reasoning_content,
                               origin_created_at AS created_at
                        FROM message_archives WHERE username = ? AND session_id = ?
                        ORDER BY origin_id DESC, id DESC LIMIT ?""", (username, session_id, limit)).fetchall()
                 return [dict(row) for row in reversed(rows)]
             rows = conn.execute(
-                """SELECT id, username, role, content, employee_id, employee_name, is_partial, created_at FROM (
-                SELECT id, username, role, content, employee_id, employee_name, is_partial, created_at FROM messages WHERE username = ? AND session_id = ?
+                """SELECT id, username, role, content, employee_id, employee_name, is_partial, thinking_requested, reasoning_content, created_at FROM (
+                SELECT id, username, role, content, employee_id, employee_name, is_partial, thinking_requested, reasoning_content, created_at FROM messages WHERE username = ? AND session_id = ?
                 ORDER BY id DESC LIMIT ?
                 ) AS recent
                 ORDER BY id ASC
@@ -89,7 +89,7 @@ class MessageRepository:
     def change_session(username, session_id, action):
         key = (username, session_id)
         where = " WHERE username = ? AND session_id = ?"
-        fields = "username, session_id, role, content, employee_id, employee_name, is_partial"
+        fields = "username, session_id, role, content, employee_id, employee_name, is_partial, thinking_requested, reasoning_content"
         with get_connection() as conn:
             if conn.driver == "sqlite":
                 conn.execute("BEGIN IMMEDIATE")
@@ -115,13 +115,16 @@ class MessageRepository:
             raise ValueError("未知会话操作")
 
     @staticmethod
-    def save_turn(username, session_id, question, answer, employee_id, employee_name, *, partial=False):
+    def save_turn(username, session_id, question, answer, employee_id, employee_name, *, partial=False,
+                  thinking_requested=False, reasoning_content=""):
         with get_connection() as conn:
             conn.executemany(
-                """INSERT INTO messages (username, session_id, role, content, employee_id, employee_name, is_partial)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                [(username, session_id, "user", question, 0, "", 0),
-                 (username, session_id, "assistant", answer, employee_id, employee_name, int(partial))])
+                """INSERT INTO messages (username, session_id, role, content, employee_id, employee_name, is_partial,
+                                         thinking_requested, reasoning_content)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                [(username, session_id, "user", question, 0, "", 0, 0, ""),
+                 (username, session_id, "assistant", answer, employee_id, employee_name, int(partial),
+                  int(thinking_requested), reasoning_content if thinking_requested else "")])
 
     @staticmethod
     def count(username: Optional[str]) -> int:

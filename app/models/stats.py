@@ -164,17 +164,18 @@ class MessageArchiveRepository:
             lock_rows = " FOR UPDATE" if conn.driver == "mysql" else ""
             rows = conn.execute(
                 "SELECT id, username, session_id, role, content, employee_id, employee_name, "
-                "is_partial, created_at FROM messages WHERE created_at < ? ORDER BY id" + lock_rows,
+                "is_partial, thinking_requested, reasoning_content, created_at FROM messages WHERE created_at < ? ORDER BY id" + lock_rows,
                 (cutoff,)).fetchall()
             if not rows:
                 return {"archived": 0, "cutoff": cutoff}
             conn.executemany(
                 "INSERT INTO message_archives (origin_id, username, session_id, role, content, "
-                "employee_id, employee_name, is_partial, origin_created_at, archived_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "employee_id, employee_name, is_partial, thinking_requested, reasoning_content, origin_created_at, archived_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [(r["id"], r["username"], r["session_id"], r["role"], r["content"],
                   int(r["employee_id"] or 0), r["employee_name"] or "",
-                  int(r["is_partial"] or 0), r["created_at"], archived_at) for r in rows])
+                  int(r["is_partial"] or 0), int(r["thinking_requested"] or 0), r["reasoning_content"],
+                  r["created_at"], archived_at) for r in rows])
             ids = [r["id"] for r in rows]
             placeholders = ",".join("?" for _ in ids)
             conn.execute("DELETE FROM messages WHERE id IN (%s)" % placeholders, ids)

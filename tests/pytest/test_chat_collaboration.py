@@ -69,12 +69,35 @@ class TestChatCollaboration(ApiCase):
                 assert delegate.call_args.kwargs["max_turns"] == agent_service.SUBAGENT_MAX_TURNS
         assert tool.functions["task"].manages_own_timeout
 
+    def test_knowledge_tool_requires_explicit_selection_and_bound_knowledge(self):
+        registry = SubagentRegistry()
+        config = get_subagent_config("campus_research")
+        for employee in (None, {}, {"tools": '["task"]'},
+                         {"tools": '["task"]', "rag_kb_ids": '[]'},
+                         {"tools": '[]', "rag_kb_ids": '[]'},
+                         {"tools": '["task"]', "rag_kb_ids": 'invalid'},
+                         {"tools": '["campus_knowledge"]', "rag_kb_ids": '[]'},
+                         {"tools": '["campus_knowledge"]', "rag_kb_ids": 'invalid'},
+                         {"tools": '["task"]', "rag_kb_ids": '["bound-kb"]'},
+                         {"tools": '[]', "rag_kb_ids": '["bound-kb"]'},
+                         {"tools": '["campus_calendar"]', "rag_kb_ids": '["bound-kb"]'}):
+            tools = agent_service._tools_for(employee)
+            assert "campus_knowledge" not in {
+                name for tool in tools for name in registry._tool_names(tool)}
+            children = registry._select_child_tools(tools, config)
+            assert "campus_knowledge" not in {
+                name for tool in children for name in registry._tool_names(tool)}
+        for tool_ids in ('["campus_knowledge"]', '["task", "campus_knowledge"]'):
+            tools = agent_service._tools_for({"tools": tool_ids, "rag_kb_ids": '["bound-kb"]'})
+            assert "campus_knowledge" in {
+                name for tool in tools for name in registry._tool_names(tool)}
+
     @gen_test
     async def test_campus_child_inherits_queries_but_cannot_spawn_or_write(self):
         config = get_subagent_config("campus_research")
         assert config.tool_call_limit == 3 and config.max_turns == 4
         assert not config.inherit_context
-        tools = agent_service._tools_for({"tools": '["task", "campus_calendar", "todo"]',
+        tools = agent_service._tools_for({"tools": '["task", "campus_knowledge", "campus_calendar", "todo"]',
                                           "rag_kb_ids": '["bound-kb"]'})
         registry = SubagentRegistry()
         children = registry._select_child_tools(tools, get_subagent_config("campus_research"))
@@ -123,11 +146,12 @@ class TestChatCollaboration(ApiCase):
         assert response.code == 400
         assert "未启用" in response.body.decode()
 
-    def test_chat_page_renders_collaboration_guide(self):
+    def test_chat_page_keeps_automatic_collaboration_and_thinking_control(self):
         response = self.get_json("/")
         assert response.code == 200
-        assert 'id="collaborationPreferred"' in response.body.decode()
-        assert "什么时候用" in response.body.decode()
+        # Collaboration is automatic; the old manual guide was removed from the product.
+        assert 'id="collaborationPreferred"' not in response.body.decode()
+        assert 'id="deepThinkingBtn"' in response.body.decode()
 
     def test_collaboration_preference_reaches_stream(self):
         seen = []

@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [{"id": "chat-thinking", "current_revision": "v01", "status": "delivered", "artifacts": ["chat-thinking-desktop-v01.png"], "implementation_screenshots": ["../../../outputs/chat-thinking-ui/desktop.png", "../../../outputs/chat-thinking-ui/mobile-390.png", "../../../outputs/chat-thinking-ui/mobile-320.png"]}],
+  "approvals": [{"page_ids": ["chat-thinking"], "revision": "v01", "scope": "输入区开关、实际模型参数、流式显示及普通会话过程保存回显", "user_message": "可以", "context": "对确认按这版实现的明确答复"}]
+}

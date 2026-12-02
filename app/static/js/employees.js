@@ -1,8 +1,8 @@
 /*
  * employees.js —— 数字员工管理前端逻辑（表现层，任务9）
  * 由 templates/admin/employees.html 引入（admin.js 只负责后台壳），负责：
- *   1. 橱窗列表：一行 4 列、12 条/页（参考模型引擎橱窗实现），
- *      卡片含头像/默认标记/工具数/关联md数/提示词预览/启停开关/快捷操作
+ *   1. 员工列表：响应式精简卡片、12 条/页，
+ *      卡片保留身份/职责/状态/配置概况，低频操作放入更多菜单
  *   2. 新增/编辑弹层（layui form）：instructions Markdown 可视化编辑器
  *      （工具栏插入 + 编辑/分栏/预览三态，纯手写渲染器零第三方库）、
  *      多 md 文件关联（workspace 文件浏览下钻选取）、工具链路动态复选、
@@ -139,19 +139,19 @@
             return '<div class="emp-md-editor" id="' + id + '-wrap">' +
                 '<div class="emp-md-bar">' +
                 btn("h2", "fas fa-heading", "标题") + btn("bold", "fas fa-bold", "加粗") +
-                btn("italic", "fas fa-italic", "斜体") + btn("strike", "fas fa-strikethrough", "删除线") +
-                btn("code", "fas fa-code", "行内代码") + btn("link", "fas fa-link", "链接") +
-                '<span class="sep"></span>' +
-                btn("ul", "fas fa-list-ul", "无序列表") + btn("ol", "fas fa-list-ol", "有序列表") +
+                btn("italic", "fas fa-italic", "斜体") + btn("ul", "fas fa-list-ul", "无序列表") + btn("link", "fas fa-link", "链接") +
+                '<details class="emp-md-more"><summary aria-label="更多 Markdown 格式">···</summary><div>' + btn("strike", "fas fa-strikethrough", "删除线") +
+                btn("code", "fas fa-code", "行内代码") +
+                btn("ol", "fas fa-list-ol", "有序列表") +
                 btn("quote", "fas fa-quote-left", "引用") + btn("table", "fas fa-table", "表格") +
-                btn("block", "fas fa-clone", "代码块") +
+                btn("block", "fas fa-clone", "代码块") + '</div></details>' +
                 '<span class="spacer"></span>' +
                 '<button type="button" data-md="mode-edit" class="mode-on">编辑</button>' +
                 '<button type="button" data-md="mode-split">分栏</button>' +
                 '<button type="button" data-md="mode-preview">预览</button>' +
                 "</div>" +
                 '<div class="emp-md-area">' +
-                '<textarea id="' + id + '-text" placeholder="输入 Markdown 格式的系统提示词（人设 / 行为规范 / 自我认知）">' + esc(value) + "</textarea>" +
+                '<textarea aria-label="系统提示词" id="' + id + '-text" placeholder="输入 Markdown 格式的系统提示词（人设 / 行为规范 / 自我认知）">' + esc(value) + "</textarea>" +
                 '<div class="emp-md-preview" id="' + id + '-prev"></div>' +
                 "</div></div>";
         },
@@ -193,6 +193,8 @@
                 var b = e.target.closest("[data-md]");
                 if (!b) return;
                 var act = b.getAttribute("data-md");
+                var more = wrap.querySelector('.emp-md-more');
+                if (more) more.open = false;
                 if (act === "mode-edit") return setMode("edit");
                 if (act === "mode-split") return setMode("split");
                 if (act === "mode-preview") return setMode("preview");
@@ -281,7 +283,7 @@
      * 橱窗列表模块
      * ============================================================ */
     var EmployeeModule = {
-        page: 1, keyword: "", status: "", rowCache: {},
+        page: 1, keyword: "", status: "", rowCache: {}, loadRequest: 0,
 
         init: function () {
             var self = this;
@@ -309,6 +311,11 @@
             $("empGrid").addEventListener("click", function (e) {
                 var btn = e.target.closest("[data-act]");
                 if (!btn) return;
+                if (btn.dataset.act === 'reset-search') { $('empReset').click(); return; }
+                if (btn.dataset.act === 'add') { self.openForm(null); return; }
+                if (btn.dataset.act === 'retry') { self.load(self.page); return; }
+                var menu = btn.closest('.emp-more');
+                if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
                 var id = parseInt(btn.getAttribute("data-id"), 10);
                 var row = self.rowCache[id];
                 if (!row) return;
@@ -317,31 +324,61 @@
                 else if (act === "default") self.setDefault(row);
                 else if (act === "del") self.del(row);
             });
+            var grid = $('empGrid');
+            grid.addEventListener('toggle', function (event) {
+                if (!event.target.matches('.emp-more') || !event.target.open) return;
+                var menu = event.target, panel = menu.querySelector('.emp-more-menu');
+                var content = grid.closest('.layui-body');
+                var bottom = content ? Math.min(innerHeight, content.getBoundingClientRect().bottom) : innerHeight;
+                menu.classList.toggle('opens-up', menu.querySelector('summary').getBoundingClientRect().bottom + panel.offsetHeight + 4 > bottom);
+                grid.querySelectorAll('.emp-more[open]').forEach(function (menu) { if (menu !== event.target) menu.open = false; });
+            }, true);
+            grid.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    var menu = event.target.closest('.emp-more[open]');
+                    if (menu) { menu.open = false; menu.querySelector('summary').focus(); event.preventDefault(); }
+                }
+            });
+            document.addEventListener('pointerdown', function (event) {
+                grid.querySelectorAll('.emp-more[open]').forEach(function (menu) { if (!menu.contains(event.target)) menu.open = false; });
+            });
+            grid.addEventListener('focusout', function (event) {
+                var menu = event.target.closest('.emp-more');
+                if (menu && !menu.contains(event.relatedTarget)) menu.open = false;
+            });
             this.load(1);
         },
 
         load: function (page) {
             var self = this;
             this.page = page || 1;
+            var request = ++this.loadRequest;
+            $('empGrid').setAttribute('aria-busy', 'true');
             var url = "/api/admin/employees?page=" + this.page +
                 "&keyword=" + encodeURIComponent(this.keyword) +
                 "&status=" + encodeURIComponent(this.status);
             return api("GET", url).then(function (d) {
+                if (request !== self.loadRequest) return;
+                // Removing the last row on a later page should return to the last valid page.
+                var lastPage = Math.max(1, Math.ceil(d.total / PAGE_SIZE));
+                if (self.page > lastPage) return self.load(lastPage);
                 $("empCount").textContent = d.total;
+                $('empPager').parentElement.hidden = !d.total;
                 self.rowCache = {};
                 var html = "";
                 (d.list || []).forEach(function (m) {
                     self.rowCache[m.id] = m;
                     html += self.cardHtml(m);
                 });
-                $("empGrid").innerHTML = html ||
-                    '<div class="emp-grid-empty"><i class="fas fa-user-astronaut"></i> 暂无数字员工，点击「新增数字员工」创建第一位智能体</div>';
+                $("empGrid").innerHTML = html || (self.keyword || self.status
+                    ? '<div class="emp-grid-empty">没有匹配的数字员工<button type="button" data-act="reset-search">清空筛选</button></div>'
+                    : '<div class="emp-grid-empty">暂无数字员工<button type="button" data-act="add">新增数字员工</button></div>');
                 L.laypage.render({
                     elem: "empPager",
                     count: d.total,
                     limit: PAGE_SIZE,
                     curr: self.page,
-                    layout: ["count", "prev", "page", "next", "skip"],
+                    layout: d.total > PAGE_SIZE ? ["prev", "page", "next", "skip"] : ["prev", "page", "next"],
                     jump: function (obj, first) { if (!first) self.load(obj.curr); }
                 });
                 // 卡片启停开关：每张卡片是一个独立 .layui-form 容器（lay-filter=empCard<id>），
@@ -350,47 +387,30 @@
                     L.form.render("checkbox", box.getAttribute("lay-filter"));
                 });
             }).catch(function () {
-                $("empGrid").innerHTML = '<div class="emp-grid-empty"><i class="fas fa-exclamation-triangle"></i> 加载失败，请刷新重试</div>';
+                if (request !== self.loadRequest) return;
+                $('empCount').textContent = '—';
+                $('empPager').parentElement.hidden = true;
+                $("empGrid").innerHTML = '<div class="emp-grid-empty">数字员工加载失败<button type="button" data-act="retry">重试</button></div>';
+            }).finally(function () {
+                if (request === self.loadRequest) $('empGrid').setAttribute('aria-busy', 'false');
             });
         },
 
         cardHtml: function (m) {
-            var badges = "";
-            if (m.is_default) badges += '<span class="emp-badge default"><i class="fas fa-star"></i> 默认员工</span>';
-            var toolCount = (m.tools || []).length;
-            if (toolCount) badges += '<span class="emp-badge tools"><i class="fas fa-wrench"></i> ' + toolCount + " 工具</span>";
-            var mdCount = (m.link_files || []).length;
-            if (mdCount) badges += '<span class="emp-badge md"><i class="fab fa-markdown"></i> ' + mdCount + " 关联md</span>";
-            if ((m.rag_kb_ids || []).length) badges += '<span class="emp-badge rag"><i class="fas fa-database"></i> RAG</span>';
-            var swFilter = "empCard" + m.id;
-            var actions =
-                '<button type="button" class="layui-btn layui-btn-sm layui-btn-normal" data-act="edit" data-id="' + m.id + '"><i class="fas fa-sliders-h"></i> 配置</button>' +
-                '<span class="spacer"></span>';
-            if (!m.is_default) {
-                actions += '<button type="button" class="emp-act-icon star" data-act="default" data-id="' + m.id + '" title="设为默认员工"><i class="far fa-star"></i></button>';
-            }
-            actions +=
-                '<button type="button" class="emp-act-icon danger" data-act="del" data-id="' + m.id + '" title="删除"><i class="fas fa-trash-alt"></i></button>';
-            return '' +
-                '<div class="emp-card layui-form' + (m.enabled ? "" : " is-disabled") + '" data-id="' + m.id + '" lay-filter="' + swFilter + '">' +
-                '  <div class="emp-card-head">' +
-                '    <div class="emp-avatar"><i class="' + esc(m.avatar || "fas fa-briefcase") + '"></i></div>' +
-                '    <div class="emp-title-wrap">' +
-                '      <div class="emp-name" title="' + esc(m.name) + '">' + esc(m.name) + "</div>" +
-                '      <div class="emp-badges">' + badges + "</div>" +
-                "    </div>" +
-                '    <div class="emp-switch">' +
-                '      <input type="checkbox" name="empToggle" lay-skin="switch" lay-text="启用|停用" lay-filter="empToggle" data-id="' + m.id + '"' + (m.enabled ? " checked" : "") + ">" +
-                "    </div>" +
-                "  </div>" +
-                '  <div class="emp-desc">' + (esc(m.description) || "暂无简介") + "</div>" +
-                '  <div class="emp-instr-preview"><span class="t"><i class="fas fa-comment-dots"></i> 提示词预览</span>' +
-                (esc(m.instructions_preview) || (mdCount ? "（仅关联 md 文件注入）" : "未配置")) + "</div>" +
-                '  <div class="emp-meta">' +
-                '    <div class="emp-meta-row"><span class="k">工作空间</span><span class="v" title="' + esc(m.workspace_path) + '">' + esc(m.workspace_path) + "</span></div>" +
-                "  </div>" +
-                '  <div class="emp-actions">' + actions + "</div>" +
-                "</div>";
+            var meta = [];
+            if ((m.tools || []).length) meta.push(m.tools.length + ' 个工具');
+            meta.push((m.rag_kb_ids || []).length ? '已绑定知识库' : '未绑定知识库');
+            var defaultAction = m.is_default ? '' : '<button type="button" data-act="default" data-id="' + m.id + '">设为默认</button>';
+            return '<article class="emp-card layui-form' + (m.enabled ? '' : ' is-disabled') + '" data-id="' + m.id + '" lay-filter="empCard' + m.id + '">' +
+                '<div class="emp-card-head"><div class="emp-avatar" aria-hidden="true"><i class="' + esc(m.avatar || 'fas fa-briefcase') + '"></i></div>' +
+                '<div class="emp-title-wrap"><h3 class="emp-name" title="' + esc(m.name) + '">' + esc(m.name) + '</h3>' +
+                (m.is_default ? '<span class="emp-default-label"><i class="fas fa-star" aria-hidden="true"></i> 默认</span>' : '') + '</div>' +
+                '<div class="emp-switch"><input type="checkbox" name="empToggle" aria-label="启用 ' + esc(m.name) + '" lay-skin="switch" lay-text="启用|停用" lay-filter="empToggle" data-id="' + m.id + '"' + (m.enabled ? ' checked' : '') + '></div></div>' +
+                '<p class="emp-desc" title="' + esc(m.description || '') + '">' + (esc(m.description) || '暂无简介') + '</p>' +
+                '<p class="emp-card-summary">' + meta.join(' · ') + '</p>' +
+                '<div class="emp-actions"><button type="button" class="emp-config-link" data-act="edit" data-id="' + m.id + '" aria-label="配置 ' + esc(m.name) + '">配置</button>' +
+                '<details class="emp-more"><summary aria-label="更多操作：' + esc(m.name) + '" title="更多操作">···</summary><div class="emp-more-menu">' + defaultAction +
+                '<button type="button" class="emp-delete-action" data-act="del" data-id="' + m.id + '">删除</button></div></details></div></article>';
         },
 
         /* ---------- 编辑走详情接口取完整 instructions 正文 ---------- */
@@ -419,7 +439,7 @@
 
             var iconHtml = ICONS.map(function (ic) {
                 return '<button type="button" class="emp-icon-opt' + (ic === avatar ? " on" : "") +
-                    '" data-icon="' + ic + '"><i class="' + ic + '"></i></button>';
+                    '" data-icon="' + ic + '" aria-label="头像 ' + (ICONS.indexOf(ic) + 1) + '"><i class="' + ic + '" aria-hidden="true"></i></button>';
             }).join("");
             var toolOptions = JSON.parse($("employeeToolOptions").dataset.options);
             var toolHtml = toolOptions.map(function (t) {
@@ -444,73 +464,143 @@
             function linkedHtml() {
                 return linkFiles.map(function (f, idx) {
                     return '<span class="emp-linked-chip"><i class="fab fa-markdown"></i> ' + esc(f) +
-                        '<span class="x" data-unlink="' + idx + '">×</span></span>';
-                }).join("") || '<span class="tip" style="margin:0;">未关联 md 文件（可选，在下方浏览 workspace 目录加入）</span>';
+                        '<button type="button" class="x" data-unlink="' + idx + '" aria-label="移除 ' + esc(f) + '">×</button></span>';
+                }).join("") || '<span class="tip" style="margin:0;">未关联文件，可按需添加。</span>';
             }
 
-            var html = '' +
-                '<div class="layui-form emp-form" lay-filter="empForm">' +
-                '  <div class="emp-form-row2">' +
-                '    <div class="layui-form-item"><label class="layui-form-label">员工名称</label><div class="layui-input-block">' +
-                '      <input type="text" name="name" class="layui-input" placeholder="如：华师小助手" value="' + esc(row.name || "") + '"></div></div>' +
-                '    <div class="layui-form-item"><label class="layui-form-label">启用状态</label><div class="layui-input-block">' +
-                '      <input type="checkbox" name="enabled" lay-skin="switch" lay-text="启用|停用"' + (row.enabled === 0 ? "" : " checked") + "></div></div>" +
-                "  </div>" +
-                '  <div class="layui-form-item"><label class="layui-form-label">简介</label><div class="layui-input-block">' +
-                '    <input type="text" name="description" class="layui-input" placeholder="一句话说明这位数字员工的职责（可选）" value="' + esc(row.description || "") + '"></div></div>' +
-                '  <div class="layui-form-item"><label class="layui-form-label">头像图标</label><div class="layui-input-block"><div class="emp-icon-picker" id="empIconPicker">' + iconHtml + "</div></div></div>" +
+            function field(name, label, value, placeholder) {
+                return '<div class="emp-config-field"><label for="emp-field-' + name + '">' + label + '</label>' +
+                    '<input id="emp-field-' + name + '" name="' + name + '" class="layui-input" value="' + esc(value || '') + '" placeholder="' + esc(placeholder || '') + '"></div>';
+            }
+            var html = `
+                <div class="layui-form emp-form emp-config-form" lay-filter="empForm">
+                    <div class="emp-config-identity">
+                        <details class="emp-avatar-menu">
+                            <summary aria-label="更换头像"><span class="emp-config-avatar"><i id="empCurrentIcon" class="${esc(avatar)}" aria-hidden="true"></i></span><span>更换</span></summary>
+                            <div class="emp-icon-picker" id="empIconPicker" role="group" aria-label="选择头像">${iconHtml}</div>
+                        </details>
+                        <div class="emp-config-name">${field('name', '员工名称', row.name, '填写数字员工名称')}</div>
+                        <div class="emp-config-enabled"><label>启用状态</label><input type="checkbox" name="enabled" lay-skin="switch" lay-text="启用|停用" ${row.enabled === 0 ? '' : 'checked'}></div>
+                        <div class="emp-config-description">${field('description', '简介', row.description, '一句话说明职责（可选）')}</div>
+                    </div>
+                    <div class="emp-config-tabs" role="tablist" aria-label="数字员工配置">
+                        <button type="button" role="tab" id="emp-tab-prompt" data-config-tab="prompt" aria-controls="emp-panel-prompt" aria-selected="true">提示词</button>
+                        <button type="button" role="tab" id="emp-tab-knowledge" data-config-tab="knowledge" aria-controls="emp-panel-knowledge" aria-selected="false" tabindex="-1">知识与工具</button>
+                        <button type="button" role="tab" id="emp-tab-advanced" data-config-tab="advanced" aria-controls="emp-panel-advanced" aria-selected="false" tabindex="-1">高级设置</button>
+                    </div>
+                    <div class="emp-config-panels">
+                        <section id="emp-panel-prompt" role="tabpanel" aria-labelledby="emp-tab-prompt" class="emp-config-panel">
+                            <div class="emp-config-section-head"><h3>提示词</h3><p>定义职责、回答方式与边界</p></div>
+                            ${MdEditor.html("empInstr", instructions)}
+                            <details class="emp-config-files">
+                                <summary><i class="fas fa-paperclip" aria-hidden="true"></i>关联提示词文件<span id="empLinkedCount"></span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                                <div class="emp-config-file-body">
+                                    <p class="tip">文件内容随提示词载入，与可检索的知识文档分开配置。</p>
+                                    <div class="emp-ws-row"><input type="text" id="empBrowsePathInput" class="layui-input" aria-label="浏览子目录" placeholder="留空浏览 workspace 根目录"><button type="button" class="layui-btn layui-btn-primary" id="empBrowseBtn">浏览文件</button></div>
+                                    <div class="emp-linked" id="empLinkedBox">${linkedHtml()}</div>
+                                </div>
+                            </details>
+                        </section>
+                        <section id="emp-panel-knowledge" role="tabpanel" aria-labelledby="emp-tab-knowledge" class="emp-config-panel" hidden>
+                            <div class="emp-config-knowledge-grid">
+                                <div class="emp-config-documents">
+                                    <div class="emp-config-section-head emp-config-heading-row"><h3>知识文档</h3><span id="empKnowledgeCount" role="status" aria-live="polite"></span></div>
+                                    <input type="search" id="empKnowledgeSearch" class="layui-input" aria-label="搜索知识文档" placeholder="搜索文档">
+                                    <div class="emp-knowledge-list" id="empKnowledgeOptions">${knowledgeHtml}</div>
+                                    <p id="empKnowledgeNoResults" class="tip" hidden>没有匹配的知识文档</p>
+                                    <p class="tip">最多绑定 30 份文档</p>
+                                    ${missingKnowledgeCount ? '<div class="emp-knowledge-warning">原绑定中有 ' + missingKnowledgeCount + ' 份文档已不可用，保存时将移除。</div>' : ''}
+                                </div>
+                                <div class="emp-config-tool-section">
+                                    <div class="emp-config-section-head"><h3>可用工具</h3></div>
+                                    <div class="emp-tools" id="empToolChips">${toolHtml}</div>
+                                    <p class="tip" id="empKnowledgeToolHint">勾选校园知识库检索后，可主动检索已绑定文档。</p>
+                                </div>
+                            </div>
+                        </section>
+                        <section id="emp-panel-advanced" role="tabpanel" aria-labelledby="emp-tab-advanced" class="emp-config-panel" hidden>
+                            <div class="emp-config-section-head"><h3>模型与工作空间</h3></div>
+                            ${field('model_binding', '模型绑定', row.model_binding, '填写引擎编号，留空使用默认模型')}
+                            ${field('workspace_path', '目录路径', row.workspace_path || 'workspace', '相对项目根目录的路径')}
+                            <p class="tip">用户记忆与会话按用户隔离保存在工作空间。</p>
+                            <div class="emp-config-section-head emp-config-memory-head"><h3>记忆设置</h3></div>
+                            <div class="emp-config-memory-row"><span>长期记忆</span><input type="checkbox" name="enable_long_term_memory" lay-skin="switch" lay-text="开启|关闭" ${row.enable_long_term_memory === 0 ? '' : 'checked'}></div>
+                            <div class="emp-config-memory-row"><span>经验记忆</span><input type="checkbox" name="enable_experience_capture" lay-skin="switch" lay-text="开启|关闭" ${row.enable_experience_capture === 0 ? '' : 'checked'}></div>
+                        </section>
+                    </div>
+                </div>`;
 
-                '  <div class="emp-section-title"><i class="fas fa-comment-dots"></i> instructions 提示词配置（Markdown 可视化编辑）</div>' +
-                '  <div class="layui-form-item"><div class="layui-input-block" style="margin-left:0;">' +
-                MdEditor.html("empInstr", instructions) +
-                "  </div></div>" +
-
-                '  <div class="emp-section-title"><i class="fas fa-paperclip"></i> 关联知识 md 文件（注入 instructions，可多个）</div>' +
-                '  <div class="layui-form-item"><div class="layui-input-block" style="margin-left:0;">' +
-                '    <div class="emp-ws-row">' +
-                '      <input type="text" id="empBrowsePathInput" class="layui-input" placeholder="留空 = workspace 根目录，指定则只浏览该子目录" autocomplete="off">' +
-                '      <button type="button" class="layui-btn layui-btn-primary" id="empBrowseBtn"><i class="fas fa-folder-open"></i> 浏览文件</button>' +
-                "    </div>" +
-                '    <div class="emp-linked" id="empLinkedBox">' + linkedHtml() + "</div>" +
-                "  </div></div>" +
-
-                '  <div class="emp-section-title"><i class="fas fa-wrench"></i> 工具链路配置</div>' +
-                '  <div class="layui-form-item"><div class="layui-input-block" style="margin-left:0;">' +
-                '    <div class="emp-tools" id="empToolChips">' + toolHtml + "</div>" +
-                '    <div class="tip">当前为 agentica 内置工具预留选项，后续任务接入「工具管理模块」后改为动态获取</div>' +
-                "  </div></div>" +
-
-                '  <div class="emp-section-title"><i class="fas fa-folder-tree"></i> agentica 工作空间配置</div>' +
-                '  <div class="layui-form-item"><label class="layui-form-label">目录路径</label><div class="layui-input-block">' +
-                '    <input type="text" name="workspace_path" class="layui-input" placeholder="相对项目根目录，如 workspace" value="' + esc(row.workspace_path || "workspace") + '">' +
-                '    <div class="tip">agentica Workspace 根路径，用户记忆/会话按 user_id 在该目录下隔离</div></div></div>' +
-                '  <div class="emp-form-row2">' +
-                '    <div class="layui-form-item"><label class="layui-form-label">长期记忆</label><div class="layui-input-block">' +
-                '      <input type="checkbox" name="enable_long_term_memory" lay-skin="switch" lay-text="开启|关闭"' + (row.enable_long_term_memory === 0 ? "" : " checked") + "></div></div>" +
-                '    <div class="layui-form-item"><label class="layui-form-label">经验记忆</label><div class="layui-input-block">' +
-                '      <input type="checkbox" name="enable_experience_capture" lay-skin="switch" lay-text="开启|关闭"' + (row.enable_experience_capture === 0 ? "" : " checked") + "></div></div>" +
-                "  </div>" +
-
-                '  <div class="emp-section-title"><i class="fas fa-database"></i> RAG 知识库配置</div>' +
-                '  <div class="layui-form-item"><div class="layui-input-block" style="margin-left:0;">' +
-                '    <div class="emp-knowledge-head"><span>选择此助理可检索的文档</span><span id="empKnowledgeCount" role="status" aria-live="polite"></span></div>' +
-                '    <div class="emp-knowledge-list" id="empKnowledgeOptions">' + knowledgeHtml + '</div>' +
-                (missingKnowledgeCount ? '<div class="emp-knowledge-warning">原绑定中有 ' + missingKnowledgeCount + ' 份文档已不可用，保存时将移除。</div>' : '') +
-                "  </div></div>" +
-
-                '  <div class="layui-form-item"><label class="layui-form-label">模型绑定</label><div class="layui-input-block">' +
-                '    <input type="text" name="model_binding" class="layui-input" placeholder="填写模型引擎编号，留空使用默认模型" value="' + esc(row.model_binding || "") + '"></div></div>' +
-                "</div>";
+            var formDom, initialSnapshot, saving = false, resizeDialog;
+            function selectTab(name, focus) {
+                formDom.querySelectorAll('[data-config-tab]').forEach(function (tab) {
+                    var selected = tab.dataset.configTab === name;
+                    tab.setAttribute('aria-selected', String(selected));
+                    tab.tabIndex = selected ? 0 : -1;
+                    formDom.querySelector('#' + tab.getAttribute('aria-controls')).hidden = !selected;
+                    if (selected && focus) tab.focus();
+                });
+            }
+            function collectPayload() {
+                function value(name) { return formDom.querySelector('[name="' + name + '"]').value.trim(); }
+                function checked(name) { return formDom.querySelector('[name="' + name + '"]').checked ? 1 : 0; }
+                return {
+                    name: value('name'), description: value('description'), avatar: currentIcon,
+                    instructions: editor.getText(), link_files: linkFiles.slice(),
+                    tools: Array.from(formDom.querySelectorAll('#empToolChips input:checked'), function (cb) { return cb.value; }),
+                    rag_kb_ids: Array.from(formDom.querySelectorAll('#empKnowledgeOptions input:checked'), function (cb) { return cb.value; }),
+                    workspace_path: value('workspace_path') || 'workspace', model_binding: value('model_binding'),
+                    enabled: checked('enabled'), enable_long_term_memory: checked('enable_long_term_memory'),
+                    enable_experience_capture: checked('enable_experience_capture')
+                };
+            }
+            function dismiss(index) {
+                if (saving) return false;
+                if (initialSnapshot !== JSON.stringify(collectPayload())) {
+                    L.layer.confirm('有未保存的更改，确定放弃吗？', {title: '关闭配置', btn: ['放弃更改', '继续编辑']}, function (confirmation) {
+                        L.layer.close(confirmation);
+                        L.layer.close(index);
+                    });
+                } else L.layer.close(index);
+                return false;
+            }
 
             L.layer.open({
                 type: 1,
                 title: isEdit ? "配置数字员工 · " + esc(row.name) : "新增数字员工",
-                area: ["820px", "640px"],
+                area: [Math.min(1120, window.innerWidth - 24) + "px", Math.min(820, window.innerHeight - 32) + "px"],
+                skin: "emp-config-layer",
+                resize: false,
+                cancel: function (index) { return dismiss(index); },
+                btn2: function (index) { return dismiss(index); },
+                end: function () { window.removeEventListener('resize', resizeDialog); },
                 shadeClose: false,
                 content: html,
                 btn: ["保存", "取消"],
-                success: function (layero) {
+                success: function (layero, layerIndex) {
                     var dom = toDom(layero);
+                    formDom = dom.querySelector('.emp-config-form');
+                    resizeDialog = function () {
+                        var width = Math.min(1120, window.innerWidth - 24), height = Math.min(820, window.innerHeight - 32);
+                        L.layer.style(layerIndex, {width: width + 'px', height: height + 'px', left: (window.innerWidth - width) / 2 + 'px', top: (window.innerHeight - height) / 2 + 'px'});
+                    };
+                    window.addEventListener('resize', resizeDialog);
+                    formDom.querySelectorAll('[data-config-tab]').forEach(function (tab, index, tabs) {
+                        tab.addEventListener('click', function () { selectTab(tab.dataset.configTab); });
+                        tab.addEventListener('keydown', function (event) {
+                            var next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+                            if (next >= 0) { event.preventDefault(); selectTab(tabs[next].dataset.configTab, true); }
+                        });
+                    });
+                    formDom.addEventListener('keydown', function (event) {
+                        if (event.key === 'Escape') {
+                            var avatars = formDom.querySelector('.emp-avatar-menu');
+                            var formats = formDom.querySelector('.emp-md-more');
+                            if (formats.open) { formats.open = false; formats.querySelector('summary').focus(); }
+                            else if (avatars.open) { avatars.open = false; avatars.querySelector('summary').focus(); }
+                            else dismiss(layerIndex);
+                            event.stopPropagation(); event.preventDefault();
+                        }
+                    });
                     L.form.render(null, "empForm");
                     editor = MdEditor.bind("empInstr");
 
@@ -519,6 +609,9 @@
                         var b = e.target.closest("[data-icon]");
                         if (!b) return;
                         currentIcon = b.getAttribute("data-icon");
+                        dom.querySelector('#empCurrentIcon').className = currentIcon;
+                        dom.querySelector('.emp-avatar-menu').open = false;
+                        dom.querySelector('.emp-avatar-menu summary').focus();
                         dom.querySelectorAll(".emp-icon-opt").forEach(function (o) { o.classList.remove("on"); });
                         b.classList.add("on");
                     });
@@ -529,30 +622,23 @@
                         cb.closest(".emp-tool-chip").classList.toggle("on", cb.checked);
                     });
                     var knowledgeBox = dom.querySelector("#empKnowledgeOptions");
-                    knowledgeBox.querySelectorAll(".emp-knowledge-option").forEach(function (option) {
-                        var title = option.querySelector(".emp-knowledge-title");
-                        var text = option.querySelector(".emp-knowledge-title-text");
-                        var scrollAnimation;
-                        option.addEventListener("mouseenter", function () {
-                            if (!window.matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) return;
-                            var distance = title.scrollWidth - title.clientWidth;
-                            if (distance <= 0) return;
-                            title.classList.add("is-scrolling");
-                            scrollAnimation = text.animate([
-                                { transform: "translateX(0)" },
-                                { transform: "translateX(-" + distance + "px)" }
-                            ], { duration: Math.max(500, distance * 25), fill: "forwards" });
+                    knowledgeBox.querySelectorAll('.emp-knowledge-option').forEach(function (option) {
+                        option.title = option.textContent.trim();
+                    });
+                    dom.querySelector('#empKnowledgeSearch').addEventListener('input', function () {
+                        var query = this.value.trim().toLocaleLowerCase(), visible = 0;
+                        knowledgeBox.querySelectorAll('.emp-knowledge-option').forEach(function (option) {
+                            option.hidden = !option.textContent.toLocaleLowerCase().includes(query);
+                            if (!option.hidden) visible++;
                         });
-                        option.addEventListener("mouseleave", function () {
-                            if (scrollAnimation) scrollAnimation.cancel();
-                            title.classList.remove("is-scrolling");
-                        });
+                        dom.querySelector('#empKnowledgeNoResults').hidden = !query || visible > 0 || !knowledgeBox.querySelector('.emp-knowledge-option');
                     });
                     function updateKnowledgeCount() {
                         var count = knowledgeBox.querySelectorAll('input[type="checkbox"]:checked').length;
                         var countEl = dom.querySelector("#empKnowledgeCount");
                         countEl.textContent = '已选 ' + count + ' / 30';
                         countEl.classList.toggle('is-over-limit', count > 30);
+                        dom.querySelector('#empKnowledgeToolHint').textContent = count ? '勾选校园知识库检索后，可主动检索已绑定文档。' : '尚未绑定知识文档，校园知识库检索暂不可用。';
                     }
                     knowledgeBox.addEventListener("change", function (e) {
                         var cb = e.target.closest('input[type="checkbox"]');
@@ -568,6 +654,7 @@
                     // 关联文件：加入 / 移除
                     function renderLinked() {
                         dom.querySelector("#empLinkedBox").innerHTML = linkedHtml();
+                        dom.querySelector('#empLinkedCount').textContent = linkFiles.length ? '已关联 ' + linkFiles.length + ' 个文件' : '未关联文件';
                     }
                     dom.querySelector("#empBrowseBtn").addEventListener("click", function () {
                         var startPath = (dom.querySelector("#empBrowsePathInput").value || "").trim().replace(/^\/+|\/+$/g, "");
@@ -582,51 +669,40 @@
                         linkFiles.splice(parseInt(x.getAttribute("data-unlink"), 10), 1);
                         renderLinked();
                     });
+                    renderLinked();
+                    initialSnapshot = JSON.stringify(collectPayload());
                 },
                 yes: function (index, layero) {
-                    var dom = toDom(layero);
-                    function val(name) {
-                        var el = dom.querySelector('[name="' + name + '"]');
-                        return el ? el.value.trim() : "";
+                    if (saving) return false;
+                    var payload = collectPayload();
+                    if (payload.rag_kb_ids.length > 30) {
+                        selectTab('knowledge'); L.layer.msg('每位助理最多绑定 30 份知识文档', { icon: 2 }); return false;
                     }
-                    function checked(name) {
-                        var el = dom.querySelector('[name="' + name + '"]');
-                        return el && el.checked ? 1 : 0;
+                    if (!payload.name) {
+                        formDom.querySelector('[name="name"]').focus(); L.layer.msg('请填写数字员工名称', { icon: 2 }); return false;
                     }
-                    var selectedTools = [];
-                    dom.querySelectorAll("#empToolChips input[type=checkbox]:checked").forEach(function (cb) {
-                        selectedTools.push(cb.value);
-                    });
-                    var selectedKnowledge = [];
-                    dom.querySelectorAll('#empKnowledgeOptions input[type="checkbox"]:checked').forEach(function (cb) {
-                        selectedKnowledge.push(cb.value);
-                    });
-                    if (selectedKnowledge.length > 30) {
-                        L.layer.msg('每位助理最多绑定 30 份知识文档', { icon: 2 }); return false;
-                    }
-                    var payload = {
-                        name: val("name"),
-                        description: val("description"),
-                        avatar: currentIcon,
-                        instructions: editor.getText(),
-                        link_files: linkFiles,
-                        tools: selectedTools,
-                        workspace_path: val("workspace_path") || "workspace",
-                        rag_kb_ids: selectedKnowledge,
-                        model_binding: val("model_binding"),
-                        enabled: checked("enabled"),
-                        enable_long_term_memory: checked("enable_long_term_memory"),
-                        enable_experience_capture: checked("enable_experience_capture")
-                    };
-                    if (!payload.name) { L.layer.msg("请填写数字员工名称", { icon: 2 }); return false; }
                     if (!payload.instructions.trim() && !payload.link_files.length) {
-                        L.layer.msg("instructions 提示词与关联 md 文件至少配置一项", { icon: 2 }); return false;
+                        selectTab('prompt'); formDom.querySelector('#empInstr-text').focus();
+                        L.layer.msg('提示词与关联文件至少配置一项', { icon: 2 }); return false;
                     }
+                    saving = true;
+                    var saveButton = toDom(layero).querySelector('.layui-layer-btn0');
+                    saveButton.setAttribute('aria-disabled', 'true');
+                    saveButton.textContent = '保存中…';
                     var url = isEdit ? "/api/admin/employees/" + row.id : "/api/admin/employees";
                     api("POST", url, payload).then(function () {
                         L.layer.msg("已保存", { icon: 1 });
                         L.layer.close(index);
                         self.load(isEdit ? self.page : 1);
+                    }).catch(function (error) {
+                        // api already shows the server error; keep all edits available for correction.
+                        var message = error && error.error || '';
+                        if (/知识|文档/.test(message)) selectTab('knowledge');
+                        else if (/模型|目录|工作空间/.test(message)) selectTab('advanced');
+                    }).finally(function () {
+                        saving = false;
+                        saveButton.setAttribute('aria-disabled', 'false');
+                        saveButton.textContent = '保存';
                     });
                     return false; // 请求成功后手动关闭，失败保留弹层
                 }
@@ -652,7 +728,7 @@
                     api("POST", "/api/admin/employees/" + row.id + "/default").then(function () {
                         L.layer.msg("已设为默认数字员工", { icon: 1 });
                         self.load(self.page);
-                    });
+                    }).catch(function () {});
                 });
         },
 
@@ -665,7 +741,7 @@
                 api("DELETE", "/api/admin/employees/" + row.id).then(function () {
                     L.layer.msg("已删除", { icon: 1 });
                     self.load(self.page);
-                });
+                }).catch(function () {});
             });
         }
     };

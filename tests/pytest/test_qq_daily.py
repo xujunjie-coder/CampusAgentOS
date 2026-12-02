@@ -46,18 +46,59 @@ def test_keyword_fallback_does_not_repeat_personal_details():
     assert '献血后咨询细节' not in topics[0]['summary']
 
 
-def test_report_labels_fallback_and_keeps_personal_details_out_of_mail(tmp_path):
+def test_report_sends_compact_body_and_keeps_full_topics_in_local_report(tmp_path):
     posts=[dict(id='B_one',content='献血后个人情况细节',heat=5,url='https://pd.qq.com/g/DailyTest/post/B_one')]
     coverage={'discovered_posts':1}
     with patch.object(daily,'collect_snapshot',return_value=(99,posts,coverage)), \
-         patch.object(daily,'analyze_snapshot',new=AsyncMock(return_value=[dict(post_id='B_one',level='watch')])), \
+         patch.object(daily,'analyze_snapshot',new=AsyncMock(return_value=[dict(post_id='B_one',level='watch',title='校园讨论 [B_one]')])), \
          patch.object(daily,'summarize_topics',new=AsyncMock(side_effect=ValueError('unavailable'))), \
-         patch.object(daily.config,'PROJECT_ROOT',str(tmp_path)):
+         patch.object(daily.config,'PROJECT_ROOT',str(tmp_path)), \
+         patch.object(daily.asyncio,'run',side_effect=run_local):
         outcome=daily.run_daily({})
     assert outcome['status']=='success'
-    assert '按关键词分组' in outcome['notify_body'] and '并非模型生成' in outcome['notify_body']
-    assert '待人工核实的线索' in outcome['notify_body'] and posts[0]['url'] in outcome['notify_body']
+    assert '按关键词分组' not in outcome['notify_body']
+    assert '关注帖子：\n1. 校园讨论\n'+posts[0]['url'] in outcome['notify_body']
+    assert '取得1篇帖子' in outcome['notify_body']
     assert posts[0]['content'] not in outcome['notify_body']
+    report=json.loads(next((tmp_path/'outputs/qq-channel-daily').glob('*.json')).read_text(encoding='utf8'))
+    assert report['body']==outcome['notify_body']
+    assert report['topic_method']=='keyword_groups' and report['coverage']==coverage
+
+
+def run_local(coro):
+    try:
+        coro.send(None)
+    except StopIteration as result:
+        return result.value
+    finally:
+        coro.close()
+    raise AssertionError('Test unexpectedly requested asynchronous I/O')
+
+
+def test_compact_mail_lists_all_high_and_watch_posts_only():
+    levels=['watch','normal','high','error',None]+['watch']*6
+    posts=[dict(id='B_'+str(i),content='正文'+str(i),url='https://pd.qq.com/g/DailyTest/post/B_'+str(i))
+           for i in range(len(levels))]
+    reviews=[dict(post_id=p['id'],level=level,title='标题%d [%s]'%(i,p['id']))
+             for i,(p,level) in enumerate(zip(posts,levels))]
+    body=daily.build_daily_body('2026-11-30 12:00','DailyTest',posts,reviews)
+    assert body.startswith('时间：2026-11-30 12:00（北京时间）\n频道号：DailyTest\n取得11篇帖子\n'
+                           '高风险：1\n关注：7\n常规：1\n分析失败：2\n')
+    assert body.index('高风险帖子：')<body.index('关注帖子：')
+    for p,level in zip(posts,levels):
+        assert (p['url'] in body.splitlines())==(level in ('high','watch'))
+        assert p['content'] not in body
+    assert '标题2 [B_2]' not in body and '1. 标题2\n'+posts[2]['url'] in body
+    assert '7. 标题10\n'+posts[10]['url'] in body
+    assert '覆盖说明' not in body and '话题' not in body
+
+
+def test_compact_mail_without_flagged_posts():
+    post=dict(id='B_normal',content='普通内容',url='https://pd.qq.com/g/DailyTest/post/B_normal')
+    body=daily.build_daily_body('2026-11-30 12:00','DailyTest',[post],[dict(post_id=post['id'],level='normal')])
+    assert body.endswith('暂无高风险或关注帖子。')
+    assert '高风险：0\n关注：0\n常规：1\n分析失败：0' in body
+    assert post['url'] not in body
 
 
 @patch('app.services.model_service.chat_engine',return_value={})

@@ -6,54 +6,64 @@
 <main class="campus-map-page">
     <header class="map-header">
         <div class="map-header-main">
-            <a class="map-back" href="/"><i class="fas fa-arrow-left" aria-hidden="true"></i> 对话大厅</a>
+            <a class="map-back" href="/"><i class="fas fa-arrow-left" aria-hidden="true"></i> 返回对话大厅</a>
             <div class="map-title-row">
-                <h1 id="mapTitle">行署校区 <span>三维地图</span></h1>
+                <h1 id="mapTitle">校区地图</h1>
                 <div id="mapCampusSwitch" class="map-campus-switch" role="group" aria-label="切换校区">
-                    <button id="mapCampusXingshu" type="button" data-campus="xingshu" aria-pressed="true">行署校区（老区）</button>
-                    <button id="mapCampusHuafeng" type="button" data-campus="huafeng" aria-pressed="false">华凤校区（新区）</button>
+                    <button id="mapCampusXingshu" type="button" data-campus="xingshu" aria-pressed="true">行署校区</button>
+                    <button id="mapCampusHuafeng" type="button" data-campus="huafeng" aria-pressed="false">华凤校区</button>
                 </div>
             </div>
         </div>
-        <p id="mapNotice" class="map-notice">本地图由学生绘制，非官方。<br>建筑与校门信息待核验，请以现场指示为准。</p>
+        <span class="map-brand">西华师大 · 智慧校园</span>
     </header>
     <section id="campusMapShell" class="map-shell" aria-label="可交互校园地图">
         <div class="map-toolbar">
             <form id="mapSearchForm" class="map-search" role="search">
                 <label class="sr-only" for="mapSearch">搜索建筑、教学楼、湖泊广场或校门</label>
                 <i class="fas fa-search map-search-icon" aria-hidden="true"></i>
-                <input id="mapSearch" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mapSearchOptions" placeholder="搜索教学楼、图书馆、湖泊广场、校门…" autocomplete="off" disabled>
+                <input id="mapSearch" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mapSearchOptions" placeholder="搜索建筑或地点" autocomplete="off" disabled>
                 <button id="mapSearchToggle" type="button" aria-label="展开建筑列表" aria-controls="mapSearchOptions" aria-expanded="false" disabled><i class="fas fa-chevron-down" aria-hidden="true"></i></button>
                 <div id="mapSearchOptions" class="map-search-options" role="listbox" aria-label="建筑与重要地点" hidden></div>
             </form>
             <div class="map-view-switch" role="group" aria-label="地图视角">
                 <button id="mapPerspective" type="button" aria-pressed="true" disabled><i class="fas fa-cube" aria-hidden="true"></i> 三维</button>
-                <button id="mapTop" type="button" aria-pressed="false" disabled><i class="fas fa-map" aria-hidden="true"></i> 北向俯视</button>
+                <button id="mapTop" type="button" aria-pressed="false" disabled><i class="fas fa-map" aria-hidden="true"></i> 俯视</button>
             </div>
             <div class="map-toolbar-actions">
-                <button id="mapGuideToggle" type="button" aria-controls="mapGuidePanel" aria-pressed="false" disabled><i class="fas fa-list-ul" aria-hidden="true"></i> 导览目录</button>
-                <button id="mapMeasure" type="button" aria-controls="mapMeasurePanel" aria-pressed="false" disabled><i class="fas fa-ruler" aria-hidden="true"></i> 测距</button>
-                <button id="mapReset" type="button" title="恢复全校视角 (快捷键 0)" disabled><i class="fas fa-compress-arrows-alt" aria-hidden="true"></i> <span>复位</span></button>
-                <button id="mapFullscreen" type="button"><i class="fas fa-expand" aria-hidden="true"></i> <span>全屏</span></button>
+                <details class="map-popover" data-map-popover id="mapCategoryMenu">
+                    <summary><i class="fas fa-layer-group" aria-hidden="true"></i> <span id="mapCategoryLabel">地点分类</span><i class="fas fa-chevron-down map-chevron" aria-hidden="true"></i></summary>
+                    <div id="mapCategoryBar" class="map-category-bar" role="group" aria-label="按地点类别筛选高亮">
+                        <button type="button" class="map-cat-pill is-active" data-category="all" aria-pressed="true"><span class="map-cat-dot is-all"></span>全部地点</button>
+                        <button type="button" class="map-cat-pill" data-category="teaching" aria-pressed="false"><span class="map-cat-dot is-teaching"></span>主要教学楼 <em data-count="teaching">0</em></button>
+                        <button type="button" class="map-cat-pill" data-category="landmark" aria-pressed="false"><span class="map-cat-dot is-landmark"></span>核心地标 <em data-count="landmark">0</em></button>
+                        <button type="button" class="map-cat-pill" data-category="place" aria-pressed="false"><span class="map-cat-dot is-place"></span>湖泊广场 <em data-count="place">0</em></button>
+                        <button type="button" class="map-cat-pill" data-category="canteen" aria-pressed="false"><span class="map-cat-dot is-canteen"></span>食堂餐饮 <em data-count="canteen">0</em></button>
+                        <button type="button" class="map-cat-pill" data-category="dorm" aria-pressed="false"><span class="map-cat-dot is-dorm"></span>学生公寓 <em data-count="dorm">0</em></button>
+                        <button type="button" class="map-cat-pill" data-category="gate" aria-pressed="false"><span class="map-cat-dot is-gate"></span>校门通道 <em data-count="gate">0</em></button>
+                    </div>
+                </details>
+                <details class="map-popover" data-map-popover id="mapToolsMenu">
+                    <summary><i class="fas fa-ellipsis-h" aria-hidden="true"></i> 更多<i class="fas fa-chevron-down map-chevron" aria-hidden="true"></i></summary>
+                    <div class="map-tools-panel">
+                        <button id="mapGuideToggle" type="button" aria-controls="mapGuidePanel" aria-pressed="false" disabled><i class="fas fa-list-ul" aria-hidden="true"></i> 导览目录</button>
+                        <button id="mapMeasure" type="button" aria-controls="mapMeasurePanel" aria-pressed="false" disabled><i class="fas fa-ruler" aria-hidden="true"></i> 测距</button>
+                        <button id="mapFullscreen" type="button"><i class="fas fa-expand" aria-hidden="true"></i> <span>全屏</span></button>
+                        <div class="map-pan" role="group" aria-label="平移地图">
+                            <button type="button" data-pan="up" aria-label="向上移动地图">↑</button>
+                            <button type="button" data-pan="left" aria-label="向左移动地图">←</button>
+                            <button type="button" data-pan="right" aria-label="向右移动地图">→</button>
+                            <button type="button" data-pan="down" aria-label="向下移动地图">↓</button>
+                        </div>
+                    </div>
+                </details>
             </div>
-        </div>
-        <div id="mapCategoryBar" class="map-category-bar" role="group" aria-label="按地点类别筛选高亮">
-            <button type="button" class="map-cat-pill is-active" data-category="all" aria-pressed="true"><span class="map-cat-dot is-all"></span>重点全景</button>
-            <button type="button" class="map-cat-pill" data-category="teaching" aria-pressed="false"><span class="map-cat-dot is-teaching"></span>主要教学楼 <em data-count="teaching">0</em></button>
-            <button type="button" class="map-cat-pill" data-category="landmark" aria-pressed="false"><span class="map-cat-dot is-landmark"></span>核心地标 <em data-count="landmark">0</em></button>
-            <button type="button" class="map-cat-pill" data-category="place" aria-pressed="false"><span class="map-cat-dot is-place"></span>湖泊广场 <em data-count="place">0</em></button>
-            <button type="button" class="map-cat-pill" data-category="canteen" aria-pressed="false"><span class="map-cat-dot is-canteen"></span>食堂餐饮 <em data-count="canteen">0</em></button>
-            <button type="button" class="map-cat-pill" data-category="dorm" aria-pressed="false"><span class="map-cat-dot is-dorm"></span>学生公寓 <em data-count="dorm">0</em></button>
-            <button type="button" class="map-cat-pill" data-category="gate" aria-pressed="false"><span class="map-cat-dot is-gate"></span>校门通道 <em data-count="gate">0</em></button>
         </div>
         <div id="mapStage" class="map-stage">
             <p id="mapStatus" role="status">正在加载三维地图…</p>
             <svg id="mapLabelLines" class="map-label-lines" aria-hidden="true"></svg>
             <div id="mapLabelLayer" class="map-label-layer" aria-label="建筑与重要地点名称标注"></div>
-            <div id="mapStageBadge" class="map-stage-badge">
-                <i class="fas fa-layer-group" aria-hidden="true"></i>
-                <div><strong id="mapCount">三维视角</strong><span id="mapViewHint">拖动旋转 · 滚轮缩放</span></div>
-            </div>
+            <span id="mapCount" class="sr-only">三维视角</span>
             <aside id="mapGuidePanel" class="map-guide-panel" aria-label="重点地点导览目录" hidden>
                 <div class="map-guide-header">
                     <div>
@@ -66,12 +76,7 @@
             </aside>
             <div id="mapControls" class="map-controls" aria-label="地图视角控制">
                 <button type="button" id="mapNorth" title="恢复模型北向俯视" aria-label="恢复模型北向俯视"><span id="mapCompass" aria-hidden="true">▲</span><small aria-hidden="true">N</small></button>
-                <div class="map-pan" role="group" aria-label="平移地图">
-                    <button type="button" data-pan="up" title="向上移动地图" aria-label="向上移动地图">↑</button>
-                    <button type="button" data-pan="left" title="向左移动地图" aria-label="向左移动地图">←</button>
-                    <button type="button" data-pan="right" title="向右移动地图" aria-label="向右移动地图">→</button>
-                    <button type="button" data-pan="down" title="向下移动地图" aria-label="向下移动地图">↓</button>
-                </div>
+                <button id="mapReset" type="button" title="恢复全校视角（快捷键 0）" aria-label="恢复全校视角" disabled><i class="fas fa-undo" aria-hidden="true"></i></button>
                 <div class="map-zoom">
                     <button type="button" id="mapZoomIn" aria-label="放大地图">＋</button>
                     <button type="button" id="mapZoomOut" aria-label="缩小地图">−</button>
@@ -109,22 +114,29 @@
             <div id="mapScale" class="map-scale" aria-label="模型比例尺" hidden><span id="mapScaleValue"></span><span id="mapScaleBar" aria-hidden="true"></span></div>
         </div>
         <div class="map-footer">
-            <ul class="map-legend" aria-label="地图图例">
-                <li><span class="map-swatch map-swatch-teaching"></span>教学楼</li>
-                <li><span class="map-swatch map-swatch-landmark"></span>核心地标</li>
-                <li><span class="map-swatch map-swatch-building"></span>公寓/其他</li>
-                <li><span class="map-swatch map-swatch-road"></span>道路</li>
-                <li><span class="map-swatch map-swatch-sports"></span>运动场</li>
-                <li><span class="map-swatch map-swatch-water"></span>水体</li>
-                <li><span class="map-swatch map-swatch-gate"></span>校门/广场</li>
-            </ul>
-            <span id="mapSelection" aria-live="polite">点击楼块或搜索名称查看详情</span>
+            <span id="mapViewHint">拖动旋转 · 滚轮缩放</span>
+            <p id="mapNotice" class="map-notice">学生绘制，非官方，请以现场指示为准。</p>
+            <details class="map-popover map-sources" data-map-popover>
+                <summary>图例与来源<i class="fas fa-chevron-down map-chevron" aria-hidden="true"></i></summary>
+                <div class="map-source-panel">
+                    <ul class="map-legend" aria-label="地图图例">
+                        <li><span class="map-swatch map-swatch-teaching"></span>教学楼</li>
+                        <li><span class="map-swatch map-swatch-landmark"></span>核心地标</li>
+                        <li><span class="map-swatch map-swatch-building"></span>公寓/其他</li>
+                        <li><span class="map-swatch map-swatch-road"></span>道路</li>
+                        <li><span class="map-swatch map-swatch-sports"></span>运动场</li>
+                        <li><span class="map-swatch map-swatch-water"></span>水体</li>
+                        <li><span class="map-swatch map-swatch-gate"></span>校门/广场</li>
+                    </ul>
+                    <div class="map-credit">
+                        <span id="mapCreditText">学生整理白模与名称来自 <a href="https://scswiki.com/start/xingshu-campus-map" target="_blank" rel="noopener noreferrer">SCSWiki</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）。道路与地面数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors（ODbL）</a>。</span>
+                        <a id="mapNoticeLink" href="/static/maps/xingshu-campus/NOTICE.txt">资源与许可说明</a>
+                    </div>
+                </div>
+            </details>
+            <span id="mapSelection" class="sr-only" aria-live="polite">点击楼块或搜索名称查看详情</span>
         </div>
     </section>
-    <footer class="map-credit">
-        <span id="mapCreditText">学生整理白模与名称来自 <a href="https://scswiki.com/start/xingshu-campus-map" target="_blank" rel="noopener noreferrer">SCSWiki</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）。道路与地面数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors（ODbL）</a>。</span>
-        <a id="mapNoticeLink" href="/static/maps/xingshu-campus/NOTICE.txt">资源与许可说明</a>
-    </footer>
 </main>
 {% end %}
 {% block scripts %}

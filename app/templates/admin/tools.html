@@ -1,60 +1,33 @@
-{# 工具链路（/admin/tools）：任务一后台"工具链路"页
-   只读查看工具注册表（agentica 内置 + 数仓检索 + MCP）与数字员工绑定矩阵；
-   工具的增删与绑定在「智能体服务 / 数字员工」里配置，本页不提供写操作，避免两处配置互相覆盖。 #}
+{# 工具链路仅展示注册工具和显式绑定关系；修改仍在数字员工页进行。 #}
 {% extends "base.html" %}
-
 {% block admin_styles %}
-<link rel='stylesheet' href='/static/css/console.css?v=20261119a'>
+<link rel="stylesheet" href="{{ static_url('css/tools.css') }}">
 {% end %}
-
 {% block admin_content %}
-<div class="ck-report">
-    <div class="layui-form admin-toolbar">
+<section class="tools-page" aria-label="工具链路">
+    <div class="admin-toolbar tools-toolbar">
         <div class="layui-input-wrap admin-search">
-            <div class="layui-input-prefix"><i class="fas fa-search"></i></div>
-            <input type="text" id="toolKeyword" class="layui-input" autocomplete="off"
-                   placeholder="按工具名称 / 标识 / 说明搜索">
+            <div class="layui-input-prefix"><i class="fas fa-search" aria-hidden="true"></i></div>
+            <input type="search" id="toolKeyword" class="layui-input" autocomplete="off" aria-label="搜索工具" placeholder="搜索工具名称、标识或说明">
         </div>
-        <button type="button" class="layui-btn layui-btn-primary" id="btnReload"><i class="fas fa-sync-alt"></i> 刷新</button>
-        <a class="layui-btn" href="/admin/employees"><i class="fas fa-users-cog"></i> 去数字员工配置绑定</a>
-        <span class="admin-toolbar-count">工具 <b id="toolCount">0</b> 个 · 绑定关系 <b id="bindCount">0</b> 条</span>
+        <select id="toolKind" class="layui-input" aria-label="工具类型"><option value="">全部类型</option></select>
+        <select id="toolBinding" class="layui-input" aria-label="绑定状态"><option value="">全部绑定状态</option><option value="bound">已绑定</option><option value="unbound">未绑定</option></select>
+        <button type="button" class="layui-btn layui-btn-primary" id="btnReload"><i class="fas fa-sync-alt" aria-hidden="true"></i> 刷新</button>
+        <a class="layui-btn layui-btn-normal tools-config-link" href="/admin/employees">配置绑定</a>
     </div>
-
-    <div class="row g-3">
-        <div class="col-6 col-xl-3"><div class="ck-kpi"><div class="ck-kpi-k">注册工具</div><div class="ck-kpi-v" id="kpiTools">—<small>个</small></div><div class="ck-kpi-sub">代码注册表实际可用</div></div></div>
-        <div class="col-6 col-xl-3"><div class="ck-kpi" data-tone="info"><div class="ck-kpi-k">绑定关系</div><div class="ck-kpi-v" id="kpiBinds">—<small>条</small></div><div class="ck-kpi-sub">员工 × 工具</div></div></div>
-        <div class="col-6 col-xl-3"><div class="ck-kpi"><div class="ck-kpi-k">数字员工</div><div class="ck-kpi-v" id="kpiEmployees">—<small>个</small></div><div class="ck-kpi-sub" id="kpiEmployeesSub">启用 0</div></div></div>
-        <div class="col-6 col-xl-3"><div class="ck-kpi" data-tone="ok"><div class="ck-kpi-k">工具类型</div><div class="ck-kpi-v" id="kpiKinds">—<small>类</small></div><div class="ck-kpi-sub">内置 / 数据 / MCP</div></div></div>
+    <p id="toolSummary" class="tools-summary" role="status" aria-live="polite">正在加载工具…</p>
+    <div class="tools-table-wrap" role="region" aria-label="工具与员工绑定表，可横向滚动" tabindex="0">
+        <table class="tools-table">
+            <caption class="tools-sr-only">工具用途、类型与显式绑定员工</caption>
+            <colgroup><col class="tool-col-name"><col class="tool-col-purpose"><col class="tool-col-kind"><col class="tool-col-bound"><col class="tool-col-actions"></colgroup>
+            <thead><tr><th scope="col">工具</th><th scope="col">用途</th><th scope="col">类型</th><th scope="col">绑定员工</th><th scope="col">操作</th></tr></thead>
+            <tbody id="toolBody"><tr><td colspan="5" class="tools-empty">加载中…</td></tr></tbody>
+        </table>
     </div>
-
-    <div class="ck-panel" style="margin-top:12px;">
-        <div class="ck-panel-head">
-            <i class="fas fa-link"></i>
-            <span class="ck-panel-title">工具注册表与绑定矩阵</span>
-            <span class="ck-panel-sub">数据来自 app/services/agent_service.py 的 TOOL_REGISTRY 与 digital_employees.tools</span>
-        </div>
-        <div class="ck-panel-body" style="padding:0 12px 12px;">
-            <div class="admin-table-wrap">
-                <table class="ck-table ck-tools-table">
-                    <thead>
-                    <tr><th style="width:220px;">工具</th><th style="width:110px;">类型</th><th style="width:210px;">提供方</th><th>说明</th><th style="width:250px;">绑定数字员工</th></tr>
-                    </thead>
-                    <tbody id="toolBody">
-                    <tr><td colspan="5" style="color:#9aa4b2;padding:18px;">加载中…</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="ck-note">
-        说明：工具是否可用由 <code>TOOL_REGISTRY</code>（代码注册）决定，绑定关系存在 <code>digital_employees.tools</code> 字段。
-        本页只读展示，避免与数字员工页形成双写；新增工具需在 <code>app/services/agent_service.py</code> 注册后在此自动出现。
-    </div>
-</div>
+    <p class="tools-note">绑定关系请在数字员工中配置。</p>
+</section>
 {% end %}
-
 {% block admin_scripts %}
-<script src="/static/js/console-common.js"></script>
-<script src="/static/js/tools.js"></script>
+<script src="{{ static_url('js/console-common.js') }}"></script>
+<script src="{{ static_url('js/tools.js') }}"></script>
 {% end %}

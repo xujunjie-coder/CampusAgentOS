@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [
+    {
+      "id": "reports-page",
+      "current_revision": "v02",
+      "status": "delivered",
+      "artifacts": [
+        "reports-overview-desktop-v02.png",
+        "reports-risk-desktop-v02.png"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "revision": "v02",
+      "user_message": "就按照这个改",
+      "scope": "统计报表三页签与桌面样式",
+      "date": "2026-12-02"
+    }
+  ]
+}
