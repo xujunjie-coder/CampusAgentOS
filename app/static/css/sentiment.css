@@ -12,13 +12,13 @@
 .sentiment-analysis-actions .sentiment-menu{position:static}
 .sentiment-analysis-actions form{margin:0}
 .sentiment-analysis-actions #btnReview{border-radius:2px 0 0 2px}
-.sentiment-analysis-actions #analysisMenu summary{padding:0 12px;border-left:1px solid #ffffff55;border-radius:0 2px 2px 0}
+.sentiment-analysis-actions #analysisMenu summary{width:34px;padding:0;border-left:1px solid #ffffff55;border-radius:0 2px 2px 0;box-sizing:border-box}
 .sentiment-menu{position:relative}
 .sentiment-menu summary{list-style:none;user-select:none}
 .sentiment-menu>summary.layui-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;line-height:1;vertical-align:middle}
 .sentiment-reminders>summary.layui-btn{border-color:#1e9fff;color:#1e9fff;background:#fff}
 .sentiment-reminders>summary.layui-btn:hover{background:#f2f9ff}
-.sentiment-reminders[open]>summary i{transform:rotate(180deg)}
+.sentiment-menu[open]>summary i{transform:rotate(180deg)}
 .sentiment-menu summary::-webkit-details-marker{display:none}
 .sentiment-menu-body{position:absolute;top:44px;left:0;min-width:240px;padding:6px;border:1px solid #e6e6e6;background:#fff;box-shadow:0 3px 10px #00000012;z-index:20}
 .sentiment-menu-body button{width:100%;padding:10px 12px;text-align:left;color:#555;background:#fff;border:0;display:flex;justify-content:space-between;gap:12px}

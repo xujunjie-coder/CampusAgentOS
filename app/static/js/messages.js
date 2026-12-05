@@ -59,21 +59,34 @@
         var checked = state.selected[m.id] ? " checked" : "";
         var partial = m.is_partial ? '<span class="msg-badge warn">中断</span>' : "";
         var emp = m.employee_name ? esc(m.employee_name) : "—";
+        var roleLabel = { user: "用户", assistant: "助理", system: "系统" }[m.role] || m.role;
+        var time = String(m.created_at || "").split(" ");
         return '' +
             '<tr data-id="' + m.id + '">' +
-            '  <td><input type="checkbox" class="msg-row-check" data-id="' + m.id + '"' + checked + '></td>' +
+            '  <td><input type="checkbox" class="msg-row-check" aria-label="选择记录 ' + esc(m.id) + '" data-id="' + m.id + '"' + checked + '></td>' +
             '  <td>' + esc(m.id) + '</td>' +
             '  <td>' + esc(m.username) + '</td>' +
             '  <td class="msg-sid" title="' + esc(m.session_id) + '">' + esc(truncate(m.session_id, 16)) + '</td>' +
-            '  <td><span class="msg-role ' + esc(m.role) + '">' + esc(m.role) + '</span> ' + partial + '</td>' +
-            '  <td class="msg-content" title="' + esc(m.content) + '">' + esc(truncate(m.content, 50)) + '</td>' +
-            '  <td>' + emp + '</td>' +
-            '  <td>' + esc(m.created_at) + '</td>' +
+            '  <td><span class="msg-role ' + esc(m.role) + '" title="' + esc(m.role) + '">' + esc(roleLabel) + '</span> ' + partial + '</td>' +
+            '  <td class="msg-content" title="' + esc(m.content) + '"><span class="msg-content-preview">' + esc(m.content) + '</span></td>' +
+            '  <td class="msg-employee" title="' + emp + '">' + emp + '</td>' +
+            '  <td class="msg-time"><span>' + esc(time[0]) + '</span><span>' + esc(time.slice(1).join(" ")) + '</span></td>' +
             '  <td class="msg-ops">' +
-            '    <button type="button" class="layui-btn layui-btn-xs layui-btn-primary" data-act="view" data-id="' + m.id + '"><i class="fas fa-eye"></i> 详情</button>' +
-            '    <button type="button" class="layui-btn layui-btn-xs layui-btn-danger" data-act="del" data-id="' + m.id + '"><i class="fas fa-trash-alt"></i> 删除</button>' +
+            '    <button type="button" class="msg-row-action" data-act="view" data-id="' + m.id + '">详情</button>' +
+            '    <button type="button" class="msg-row-action is-danger" data-act="del" data-id="' + m.id + '">删除</button>' +
             '  </td>' +
             '</tr>';
+    }
+
+    function updateSelection() {
+        var boxes = Array.from(document.querySelectorAll(".msg-row-check"));
+        var count = boxes.filter(function (cb) { return cb.checked; }).length;
+        $("msgSelection").textContent = "已选 " + count + " 条";
+        $("msgBatchDelete").disabled = count === 0;
+        $("msgCheckAll").checked = boxes.length > 0 && count === boxes.length;
+        $("msgCheckAll").indeterminate = count > 0 && count < boxes.length;
+        $("msgCheckAll").disabled = boxes.length === 0;
+        boxes.forEach(function (cb) { cb.closest("tr").classList.toggle("is-selected", cb.checked); });
     }
 
     function load(page) {
@@ -90,16 +103,24 @@
             var html = list.map(rowHtml).join("");
             $("msgBody").innerHTML = html ||
                 '<tr><td colspan="9" class="admin-empty"><i class="fas fa-inbox"></i> 暂无匹配的对话记录</td></tr>';
+            updateSelection();
+            var limit = d.page_size || 20;
+            var start = list.length ? (state.page - 1) * limit + 1 : 0;
+            $("msgRange").textContent = "显示 " + start + "–" + (list.length ? start + list.length - 1 : 0) + " 条，共 " + d.total + " 条";
             L.laypage.render({
                 elem: "msgPager",
                 count: d.total,
                 limit: d.page_size || 20,
                 curr: state.page,
-                layout: ["count", "prev", "page", "next", "skip"],
+                layout: ["prev", "page", "next", "skip"],
                 jump: function (obj, first) { if (!first) load(obj.curr); }
             });
         }).catch(function () {
             $("msgBody").innerHTML = '<tr><td colspan="9" class="admin-empty"><i class="fas fa-exclamation-triangle"></i> 加载失败</td></tr>';
+            state.selected = {};
+            updateSelection();
+            $("msgRange").textContent = "加载失败";
+            $("msgPager").innerHTML = "";
         });
     }
 
@@ -187,12 +208,14 @@
                 cb.checked = on;
                 state.selected[cb.getAttribute("data-id")] = on;
             });
+            updateSelection();
         });
 
         $("msgBody").addEventListener("click", function (e) {
             var cb = e.target.closest(".msg-row-check");
             if (cb) {
                 state.selected[cb.getAttribute("data-id")] = cb.checked;
+                updateSelection();
                 return;
             }
             var btn = e.target.closest("[data-act]");

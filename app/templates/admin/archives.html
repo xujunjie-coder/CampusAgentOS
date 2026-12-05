@@ -1,99 +1,38 @@
-{# 会话归档页（/admin/archives）：追溯历史会话归档表 message_archives #}
+{# 会话归档页：只读查询与历史消息追溯 #}
 {% extends "base.html" %}
-
 {% block admin_styles %}
-<link rel='stylesheet' href='/static/css/archives.css?v=20261119a'>
+<link rel="stylesheet" href="{{ static_url('css/archives.css') }}">
 {% end %}
-
 {% block admin_content %}
-<!-- 顶部统计条 -->
-<div class="archive-status" id="archiveStatus">
-    <div class="archive-status-item">
-        <span class="k"><i class="fas fa-archive"></i> 归档总量</span>
-        <span class="v" id="archiveTotalAll">{{ total }}</span>
-    </div>
-    <div class="archive-status-item">
-        <span class="k"><i class="fas fa-filter"></i> 当前筛选</span>
-        <span class="v" id="archiveFiltered">共 {{ total }} 条</span>
-    </div>
-    <div class="archive-status-note">
-        <i class="fas fa-info-circle"></i>
-        归档由「每日会话归档」定时任务生成，将超过保留期的历史消息从主表迁移至归档表，<code>origin_id</code> 可追溯原记录主键。
-    </div>
-</div>
-
-<!-- 功能区：筛选条件 -->
-<div class="layui-form admin-toolbar archive-toolbar">
-    <div class="layui-input-inline" style="width:155px;">
-        <input type="text" id="arcUsername" placeholder="用户名（模糊）" autocomplete="off" class="layui-input">
-    </div>
-    <div class="layui-input-inline" style="width:170px;">
-        <input type="text" id="arcSessionId" placeholder="会话 ID（模糊）" autocomplete="off" class="layui-input">
-    </div>
-    <div class="layui-input-inline" style="width:120px;">
-        <select id="arcRole" lay-filter="arcRole">
-            <option value="">全部角色</option>
-            {% for r in roles %}
-            <option value="{{ r }}">{{ r }}</option>
-            {% end %}
-        </select>
-    </div>
-    <div class="layui-input-inline" style="width:160px;">
-        <input type="text" id="arcStart" placeholder="起始日期" autocomplete="off" class="layui-input" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'">
-    </div>
-    <div class="layui-input-inline" style="width:160px;">
-        <input type="text" id="arcEnd" placeholder="结束日期" autocomplete="off" class="layui-input" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'">
-    </div>
-    <div class="layui-input-inline" style="width:190px;">
-        <input type="text" id="arcKeyword" placeholder="正文关键词" autocomplete="off" class="layui-input">
-    </div>
-    <button type="button" class="layui-btn" id="arcSearch"><i class="fas fa-search"></i> 搜索</button>
-    <button type="button" class="layui-btn layui-btn-primary" id="arcReset"><i class="fas fa-undo"></i> 重置</button>
-    <span class="admin-toolbar-count">共 <b id="arcCount">0</b> 条</span>
-</div>
-
-<!-- 列表区 -->
-<div class="layui-card admin-card">
-    <div class="layui-card-body admin-list">
-        <div class="admin-table-wrap">
-            <table class="layui-table" lay-size="sm">
-                <colgroup>
-                    <col width="76">
-                    <col width="76">
-                    <col width="120">
-                    <col width="140">
-                    <col width="90">
-                    <col>
-                    <col width="160">
-                    <col width="160">
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th>归档 ID</th>
-                        <th>原 ID</th>
-                        <th>用户名</th>
-                        <th>会话 ID</th>
-                        <th>角色</th>
-                        <th>内容摘要</th>
-                        <th>原消息时间</th>
-                        <th>归档时间</th>
-                    </tr>
-                </thead>
-                <tbody id="arcBody">
-                    <tr><td colspan="8" class="admin-empty">加载中…</td></tr>
-                </tbody>
+<section class="archives-page" aria-label="会话归档">
+    <form class="archive-filters" id="arcFilters" aria-label="筛选归档记录">
+        <div class="archive-filter-grid">
+            <div class="archive-field"><label for="arcUsername">用户名</label><input type="text" id="arcUsername" placeholder="请输入用户名（模糊）" autocomplete="off" class="layui-input"></div>
+            <div class="archive-field"><label for="arcSessionId">会话 ID</label><input type="text" id="arcSessionId" placeholder="请输入会话 ID（模糊）" autocomplete="off" class="layui-input"></div>
+            <div class="archive-field"><label for="arcRole">角色</label><select id="arcRole" class="archive-select"><option value="">全部角色</option>{% for r in roles %}<option value="{{ r }}">{{ {'user': '用户', 'assistant': '助手', 'system': '系统'}.get(r, r) }}</option>{% end %}</select></div>
+            <fieldset class="archive-dates"><legend>原消息日期</legend><div class="archive-date-inputs"><input type="date" id="arcStart" aria-label="开始日期" class="layui-input"><span>至</span><input type="date" id="arcEnd" aria-label="结束日期" class="layui-input"></div></fieldset>
+        </div>
+        <div class="archive-filter-bottom">
+            <div class="archive-field archive-keyword"><label for="arcKeyword">正文关键词</label><input type="text" id="arcKeyword" placeholder="请输入正文关键词，支持模糊匹配" autocomplete="off" class="layui-input"></div>
+            <button type="submit" class="layui-btn" id="arcSearch"><i class="fas fa-search" aria-hidden="true"></i> 搜索</button>
+            <button type="button" class="layui-btn layui-btn-primary" id="arcReset"><i class="fas fa-undo" aria-hidden="true"></i> 重置</button>
+        </div>
+        <p id="arcFilterError" class="archive-filter-error" role="alert" hidden></p>
+    </form>
+    <section class="archive-records" aria-labelledby="arcRecordsHeading">
+        <h2 id="arcRecordsHeading">归档记录</h2>
+        <p class="archive-sr-only" id="arcResultStatus" role="status" aria-live="polite"></p>
+        <div class="archive-table-wrap" tabindex="0" role="region" aria-label="归档记录表格，可横向滚动" aria-busy="true" id="arcTableRegion">
+            <table class="layui-table archive-table">
+                <colgroup><col class="arc-col-id"><col class="arc-col-id"><col class="arc-col-user"><col class="arc-col-session"><col class="arc-col-role"><col><col class="arc-col-time"><col class="arc-col-time"><col class="arc-col-action"></colgroup>
+                <thead><tr><th scope="col">归档 ID</th><th scope="col">原 ID</th><th scope="col">用户名</th><th scope="col">会话 ID</th><th scope="col">角色</th><th scope="col">内容摘要</th><th scope="col">原消息时间</th><th scope="col">归档时间</th><th scope="col">操作</th></tr></thead>
+                <tbody id="arcBody"><tr><td colspan="9" class="archive-empty">加载中…</td></tr></tbody>
             </table>
         </div>
-    </div>
-</div>
-
-<!-- 分页区 -->
-<div class="admin-pager">
-    <span class="admin-pager-tip"><i class="fas fa-info-circle"></i> 每页 {{ page_size }} 条</span>
-    <div class="admin-pager-box" id="arcPager"></div>
-</div>
+        <div class="archive-pager"><span class="archive-page-size">每页 {{ page_size }} 条</span><div id="arcPager" aria-label="归档记录分页"></div></div>
+    </section>
+</section>
 {% end %}
-
 {% block admin_scripts %}
-<script src="/static/js/archives.js"></script>
+<script src="{{ static_url('js/archives.js') }}"></script>
 {% end %}

@@ -2,7 +2,7 @@
 {% extends "base.html" %}
 
 {% block admin_styles %}
-<link rel='stylesheet' href='/static/css/messages.css?v=20261119a'>
+<link rel='stylesheet' href='{{ static_url("css/messages.css") }}'>
 {% end %}
 
 {% block admin_content %}
@@ -39,42 +39,44 @@
         </select>
     </div>
     <div class="layui-input-inline" style="width:155px;">
-        <input type="text" id="msgStart" placeholder="起始 YYYY-MM-DD" autocomplete="off" class="layui-input">
+        <input type="date" id="msgStart" aria-label="起始日期" class="layui-input">
     </div>
     <div class="layui-input-inline" style="width:155px;">
-        <input type="text" id="msgEnd" placeholder="结束 YYYY-MM-DD" autocomplete="off" class="layui-input">
+        <input type="date" id="msgEnd" aria-label="结束日期" class="layui-input">
     </div>
     <div class="layui-input-inline" style="width:185px;">
         <input type="text" id="msgKeyword" placeholder="正文关键词" autocomplete="off" class="layui-input">
     </div>
     <button type="button" class="layui-btn" id="msgSearch"><i class="fas fa-search"></i> 搜索</button>
     <button type="button" class="layui-btn layui-btn-primary" id="msgReset"><i class="fas fa-undo"></i> 重置</button>
-    <span class="admin-toolbar-split"></span>
-    <button type="button" class="layui-btn layui-btn-danger layui-btn-primary" id="msgBatchDelete">
-        <i class="fas fa-trash-alt"></i> 批量删除
-    </button>
-    <span class="admin-toolbar-count">共 <b id="msgCount">0</b> 条</span>
 </div>
 
 <!-- 列表区 -->
-<div class="layui-card admin-card">
+<section class="layui-card admin-card msg-table-card" aria-labelledby="msgTableTitle">
+    <div class="msg-table-heading">
+        <div class="msg-table-title"><h2 id="msgTableTitle">对话明细</h2><span>共 <b id="msgCount">{{ total }}</b> 条</span></div>
+        <div class="msg-table-actions">
+            <span id="msgSelection" aria-live="polite">已选 0 条</span>
+            <button type="button" class="msg-batch-delete" id="msgBatchDelete" disabled><i class="fas fa-trash-alt" aria-hidden="true"></i> 批量删除</button>
+        </div>
+    </div>
     <div class="layui-card-body admin-list">
         <div class="admin-table-wrap">
-            <table class="layui-table" lay-size="sm">
+            <table class="layui-table msg-table" aria-labelledby="msgTableTitle">
                 <colgroup>
                     <col width="44">
                     <col width="70">
-                    <col width="120">
-                    <col width="140">
+                    <col width="100">
+                    <col width="130">
                     <col width="90">
                     <col>
-                    <col width="120">
-                    <col width="160">
+                    <col width="150">
+                    <col width="135">
                     <col width="120">
                 </colgroup>
                 <thead>
                     <tr>
-                        <th><input type="checkbox" id="msgCheckAll" class="admin-check-all" title="全选本页"></th>
+                        <th><input type="checkbox" id="msgCheckAll" class="admin-check-all" title="全选本页" aria-label="全选本页"></th>
                         <th>ID</th>
                         <th>用户名</th>
                         <th>会话 ID</th>
@@ -91,15 +93,14 @@
             </table>
         </div>
     </div>
-</div>
-
 <!-- 分页区 -->
-<div class="admin-pager">
-    <span class="admin-pager-tip"><i class="fas fa-info-circle"></i> 每页 {{ page_size }} 条</span>
+<div class="admin-pager msg-table-pager">
+    <span class="admin-pager-tip"><span id="msgRange" aria-live="polite">加载中…</span><span class="msg-page-size">每页 {{ page_size }} 条</span></span>
     <div class="admin-pager-box" id="msgPager"></div>
 </div>
+</section>
 {% end %}
 
 {% block admin_scripts %}
-<script src="/static/js/messages.js"></script>
+<script src="{{ static_url('js/messages.js') }}"></script>
 {% end %}

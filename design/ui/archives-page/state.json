@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [
+    {
+      "id": "archives",
+      "current_revision": "v02",
+      "artifacts": ["archives-desktop-v02.png"],
+      "status": "delivered"
+    }
+  ],
+  "approvals": [{"page_ids":["archives"],"revision":"v02","artifacts":["archives-desktop-v02.png"],"scope":"会话归档页前端实现","user_message":"可以"}]
+}

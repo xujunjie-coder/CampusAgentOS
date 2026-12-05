@@ -116,3 +116,9 @@ body.admin-classic {
     .admin-classic .admin-layout .layui-header .layui-nav .admin-user-trigger { padding-left: 6px; padding-right: 24px; gap: 6px; }
     .admin-classic .admin-cmdk-trigger { width: 32px; padding: 0; }
 }
+/* Backend fields use their existing border for focus, without an outer ring.
+   Body scope also covers dialogs mounted outside .admin-layout. */
+body.admin-classic :is(input, textarea, select, [contenteditable="true"], [role="textbox"], [role="combobox"]):is(:focus, :focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+}

@@ -3,7 +3,7 @@
     var $ = function (id) { return document.getElementById(id); };
     if (!$('qqForm')) return;
     var runId = null, page = 1, timer = null, loading = false, generation = 0;
-    var openReview = null, commentTimer = null, connectionTimer = null;
+    var openReview = null, commentTimer = null, connectionTimer = null, searchBusy = false;
     var states = {queued:'等待启动', running:'采集中', cancelling:'正在停止', stopped:'已停止',
         finished:'检索结束', failed:'检索失败', interrupted:'服务重启中断'};
     var reviews = {pending:'待审核', feedback:'普通反馈 / 无需处理', concern:'需要核实'};
@@ -26,9 +26,33 @@
         }); });
     }
     function error(e) { $('qqProgress').textContent = e.message; $('qqProgress').hidden = false; }
+    function updateDateState() {
+        var start = $('qqStartDate'), end = $('qqEndDate');
+        var reversed = Boolean(start.value && end.value && start.value > end.value);
+        end.setCustomValidity(reversed ? '结束日期不能早于开始日期' : '');
+        end.setAttribute('aria-invalid', String(reversed));
+        var valid = Boolean(start.value && end.value && start.validity.valid && end.validity.valid);
+        var status = $('qqDateStatus');
+        status.textContent = reversed ? '结束日期不能早于开始日期' : valid ? '' : '请先选择完整日期范围';
+        status.hidden = valid;
+        status.classList.toggle('is-error', reversed);
+        $('qqRunBtn').disabled = searchBusy || loading || !valid;
+        return valid;
+    }
+    function chooseDateRange(days) {
+        var end = new Date(), start = new Date(end);
+        start.setDate(start.getDate() - days + 1);
+        function localDate(date) {
+            return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+        }
+        $('qqStartDate').value = localDate(start);
+        $('qqEndDate').value = localDate(end);
+        updateDateState();
+    }
     function busy(on) {
         var button = $('qqRunBtn');
-        button.disabled = on;
+        searchBusy = on;
+        updateDateState();
         button.setAttribute('aria-busy', String(on));
         button.querySelector('i').className = on ? 'fas fa-spinner qq-search-spinner' : 'fas fa-search';
         button.querySelector('span').textContent = on ? '搜索中…' : '搜索';
@@ -348,6 +372,8 @@
     }
     $('qqForm').addEventListener('submit', function (event) {
         event.preventDefault(); if (loading) return;
+        if (!updateDateState()) { $('qqForm').reportValidity(); return; }
+        if (searchBusy || !$('qqForm').reportValidity()) return;
         if (!$('qqChannel').value) { error(new Error('请先在信源管理中添加并启用 QQ 频道')); return; }
         closeReview();
         $('qqProgress').hidden = true;
@@ -357,7 +383,7 @@
             max_posts:Number($('qqMaxPosts').value), max_comments:80,
             max_scrolls:Number($('qqMaxScrolls').value)}).then(function (data) {
                 runId = data.run.id; page = 1; return loadHistory(false);
-            }).catch(function (e) { error(e); busy(false); }).finally(function () { loading = false; });
+            }).catch(function (e) { error(e); busy(false); }).finally(function () { loading = false; updateDateState(); });
     });
     $('qqStopBtn').addEventListener('click', function () {
         if (runId) api('/api/collect/qq/runs/' + runId, {action:'stop'}).then(loadRun).catch(error);
@@ -372,6 +398,13 @@
         api('/api/collect/qq/connection',{channel:$('qqChannel').value.trim()}).then(loadConnection).catch(function(e){$('qqConnectionStatus').textContent=e.message;$('qqConnectBtn').disabled=false;});
     });
     window.addEventListener('pagehide', function () { clearTimeout(timer);clearTimeout(commentTimer);clearTimeout(connectionTimer); });
+    ['qqStartDate', 'qqEndDate'].forEach(function (id) {
+        ['input', 'change'].forEach(function (event) { $(id).addEventListener(event, updateDateState); });
+    });
+    document.querySelectorAll('[data-qq-days]').forEach(function (button) {
+        button.addEventListener('click', function () { chooseDateRange(Number(button.dataset.qqDays)); });
+    });
+    updateDateState();
     loadChannelSources().catch(function(e){$('qqChannel').replaceChildren(el('option','频道加载失败，请刷新重试'));error(e);});
     window.addEventListener('focus',function(){loadChannelSources().catch(error);});
     loadConnection().catch(error);

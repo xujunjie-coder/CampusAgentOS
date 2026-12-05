@@ -1,0 +1,206 @@
+/* Shared backend corner policy, matching the approved sentiment reference.
+   Explicit surface selectors preserve circular indicators, avatars and switch geometry.
+   Scoped to the admin shell, including overlays mounted directly under body. */
+
+/* admin.css */
+body.admin-classic :is(
+    .admin-layout .admin-logo-crest,
+    .admin-layout .admin-logo img,
+.admin-layout .admin-logo-img,
+    .admin-layout .admin-logo-tag,
+    .admin-role-badge,
+    .admin-layout .layui-header .layui-nav-child,
+    .admin-layout .layui-header .layui-nav-child dd a,
+    .admin-side .layui-nav-tree .layui-nav-item > a,
+    .admin-side .layui-nav-tree .layui-nav-child a,
+    .admin-card,
+    .admin-welcome-banner,
+    .admin-stat,
+    .admin-stat-icon,
+    .admin-entry,
+    .admin-toolbar,
+.admin-pager,
+    .admin-tag,
+    .kb-alert,
+    .kb-desc,
+    .kb-dropzone,
+    .kb-count-pill,
+    .wh-view-content,
+    .wh-view-img,
+    .wh-panel-progress,
+    .wh-panel-log,
+    .admin-cmdk-trigger,
+    .admin-cmdk-trigger kbd,
+    .admin-cmdk-dialog,
+    .admin-cmdk-esc,
+    .admin-cmdk-item,
+    .admin-cmdk-item-icon,
+    .admin-cmdk-cur,
+    .admin-cmdk-foot kbd
+) { border-radius: 2px !important; }
+
+/* admin-classic.css */
+body.admin-classic :is(
+    .admin-cmdk-trigger
+) { border-radius: 2px !important; }
+
+/* admin-date.css */
+body.admin-classic :is(
+    .admin-layout input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"])
+) { border-radius: 2px !important; }
+
+/* archives.css */
+body.admin-classic :is(
+    .archives-page .archive-filters, .archives-page .archive-records,
+    .archives-page .layui-input, .archives-page .archive-select,
+    .archives-page .layui-btn,
+    .archives-page .archive-role, .archive-details .archive-role,
+    .archives-page .archive-badge, .archive-details .archive-badge,
+    .archives-page #arcPager .layui-laypage > *,
+    .archives-page #arcPager .layui-laypage-curr .layui-laypage-em
+) { border-radius: 2px !important; }
+
+/* collect.css */
+body.admin-classic :is(
+    .collect-page .qq-form input, .collect-page .qq-toolbar select, .collect-page .qq-review-row input, .collect-page .qq-review-row select,
+    .collect-page .qq-form select,
+    .collect-page .qq-progress,
+    .collect-page .qq-result,
+    .collect-page .collect-tabs,
+    .collect-page .collect-tab,
+    .collect-header-tabs .collect-tabs,
+    .collect-header-tabs .collect-tab,
+    .collect-page .qq-review-dialog,
+    .collect-page .qq-post-image,
+    .collect-page .qq-result details,
+    .collect-page .qq-ai,
+    .collect-page .qq-date-range,
+    .collect-page .qq-required-badge,
+    .collect-page .qq-source-tag,
+    .collect-page .panel-en,
+    .collect-page .panel-tip code,
+    .collect-page #keywordInput,
+    .collect-page .ai-track,
+    .collect-page .run-btn,
+    .collect-page .collect-status,
+    .collect-page .source-count,
+    .collect-page .source-card,
+    .collect-page .source-card .check-mark,
+    .collect-page .ph-tag,
+    .collect-page .param-row input,
+    .collect-page #filterKeyword,
+    .collect-page .filter-select,
+    .collect-page .icon-btn,
+    .collect-page .show-card,
+    .collect-page .show-source-badge,
+    .collect-page .show-keyword,
+    .collect-page .pager-btn,
+    .collect-page .toast,
+    .collect-page .panel
+) { border-radius: 2px !important; }
+
+/* console.css */
+body.admin-classic :is(
+    .ck-toast,
+    .ck-note,
+    .ck-panel,
+    .ck-kpi,
+    .ck-seg,
+    .ck-badge,
+    .ck-chip,
+    .ck-stream-reason,
+    .ck-tool-kind,
+    .ck-brand-preview,
+    .ck-db-badge
+) { border-radius: 2px !important; }
+
+/* employees.css */
+body.admin-classic :is(
+    .emp-tool-chip,
+    .emp-knowledge-option,
+    .emp-knowledge-empty,
+    .emp-rag-slot,
+    .emp-linked-chip,
+    .emp-md-editor,
+    .emp-md-bar button,
+    .emp-md-preview code,
+    .emp-md-preview pre,
+    .emp-browse-path code,
+    .emp-browse-main,
+    .emp-icon-opt
+) { border-radius: 2px !important; }
+
+/* messages.css */
+body.admin-classic :is(
+    .msg-status,
+    .msg-role,
+    .msg-badge,
+    .msg-detail-content,
+    .admin-card.msg-table-card,
+    .msg-batch-delete
+) { border-radius: 2px !important; }
+
+/* models.css */
+body.admin-classic :is(
+    .model-grid-empty,
+    .model-card,
+    .model-badge,
+    .model-meta,
+    .model-act-icon,
+    .mtest-bar .mtest-model code,
+    .mtest-bubble,
+    .mtest-reasoning .reasoning-text,
+    .mtest-imgurl input,
+    .mtest-input textarea,
+    .mtest-result,
+    .mtest-result pre,
+    .mtest-result img,
+    .model-token-bar,
+    .model-token-bar i,
+    .mstats-chip,
+    .mstats-chart,
+    .mstats-bar,
+    .mstats-legend i.d,
+    .mstats-rank,
+    .mstats-rank-track,
+    .mstats-rank-fill,
+    .mstats-kind
+) { border-radius: 2px !important; }
+
+/* notify.css */
+body.admin-classic :is(
+    .notify-status,
+    .notify-status-item .v,
+    .notify-actions
+) { border-radius: 2px !important; }
+
+/* sessions.css */
+body.admin-classic :is(
+    .sess-status,
+    .sess-role,
+    .sess-st
+) { border-radius: 2px !important; }
+
+/* face.css */
+body.admin-classic :is(
+    .face-dialog,
+    .face-close,
+    .face-engine,
+    .face-stage,
+    .face-live-tip,.face-preview-badge,
+    .face-dialog .layui-btn,
+    .face-upload,
+    .face-submit .layui-input,
+    .face-right,
+    .face-count,
+    .face-row,
+    .face-row-icon,
+    .face-status-badge
+) { border-radius: 2px !important; }
+/* Shared Layui controls and body-mounted dialogs. */
+body.admin-classic :is(
+    .layui-btn, .layui-input, .layui-textarea, .layui-select,
+    .layui-form-select dl, .layui-layer, .layui-layer-title,
+    .layui-layer-btn a, .layui-laypage a, .layui-laypage span,
+    .layui-card, .layui-badge, .layui-badge-rim
+) { border-radius: 2px !important; }

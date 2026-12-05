@@ -6,11 +6,11 @@
   <label for="sourceFilter">查看来源</label><select id="sourceFilter"><option value="all">全部来源</option><option value="qq">仅 QQ 频道</option></select>
   <div class="sentiment-analysis-actions">
    <form action="/admin/sentiment" method="post" id="reviewForm">{% module xsrf_form_html() %}<button type="submit" class="layui-btn" id="btnReview" title="分析待处理采集条目，不受列表来源筛选影响">开始分析</button></form>
-   <details id="analysisMenu" class="sentiment-menu"><summary class="layui-btn" aria-label="选择分析范围">⌄</summary><div class="sentiment-menu-body"><p>分析范围不受列表筛选影响</p><button type="button" id="btnReviewQQ">分析 QQ 频道</button></div></details>
+   <details id="analysisMenu" class="sentiment-menu"><summary class="layui-btn" aria-label="选择分析范围"><i class="fas fa-angle-down" aria-hidden="true"></i></summary><div class="sentiment-menu-body"><p>分析范围不受列表筛选影响</p><button type="button" id="btnReviewQQ">分析 QQ 频道</button></div></details>
   </div>
   <details id="reminderMenu" class="sentiment-menu sentiment-reminders"><summary class="layui-btn layui-btn-primary">提醒设置 <i class="fas fa-angle-down" aria-hidden="true"></i></summary><div class="sentiment-menu-body"><button type="button" id="soundToggle" aria-pressed="false">声音提醒 <span>关闭</span></button><button type="button" id="notifyToggle" aria-pressed="false">桌面通知 <span>关闭</span></button><p id="notifyStatus" role="status">仅在新增高风险线索时提醒</p></div></details>
  </div>
- <div class="sentiment-status-row"><div id="wsFlag" role="status"><i aria-hidden="true"></i><span id="wsText">连接中</span><span> · 最新 <b id="totalCount">{{ len(reviews) }}</b> 条分析记录</span> <button type="button" id="btnReload" hidden>重连</button></div><span>分析结论需结合原文核验</span></div>
+ <div class="sentiment-status-row"><div id="wsFlag" role="status"><i aria-hidden="true"></i><span id="wsText">连接中</span><span> · 最新 <b id="totalCount">{{ len(reviews) }}</b> 条分析记录</span> <button type="button" id="btnReload" hidden>重连</button></div></div>
  <div id="analysisStatus" class="sentiment-feedback" role="status" hidden></div>
  <div class="sentiment-layout">
   <article class="sentiment-panel sentiment-results"><header><h2>分析结果</h2><span id="listScope">最新 {{ len(reviews) }} 条 · 最多 100 条</span></header>

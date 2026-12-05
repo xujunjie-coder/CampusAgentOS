@@ -1,0 +1,7 @@
+{
+  "status": "implemented",
+  "approval": "用户提供截图并直接要求后台统一方形边框，2026-12-04",
+  "reference": "用户附件 codex-clipboard-42717ba1-5620-4d3d-b61a-f792d59bf0d4.png",
+  "radius": "2px",
+  "verification": "已有定时任务 UI 浏览器检查通过，桌面截图已目视检查；未逐页检查全部后台页面。"
+}

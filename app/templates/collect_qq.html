@@ -13,13 +13,21 @@
             <form id="qqForm" class="qq-form">
                 <label>频道信源<select id="qqChannel" required disabled><option value="">正在加载频道…</option></select></label>
                 <label class="qq-search-field">关键词<input id="qqKeywords" maxlength="500" placeholder="搜索话题，如：食堂，校园跑" required></label>
-                <div class="qq-actions"><button type="submit" class="run-btn" id="qqRunBtn" aria-busy="false"><i class="fas fa-search" aria-hidden="true"></i> <span aria-live="polite">搜索</span></button><button type="button" class="pager-btn" id="qqStopBtn" disabled>停止</button></div>
-                <div class="qq-filters" role="group" aria-label="检索筛选"><div class="qq-filter-title"><i class="fas fa-sliders-h" aria-hidden="true"></i> 筛选</div><div class="qq-filter-fields">
-                <label>开始日期<input id="qqStartDate" type="date"></label>
-                <label>结束日期<input id="qqEndDate" type="date"></label>
+                <section class="qq-date-range" aria-labelledby="qqDateTitle">
+                    <div class="qq-date-heading"><h3 id="qqDateTitle"><i class="far fa-calendar-alt" aria-hidden="true"></i> 检索日期 <span class="qq-required-badge">必填</span></h3><p id="qqDateHelp">请选择开始和结束日期后再搜索</p></div>
+                    <div class="qq-date-fields">
+                        <label><span>开始日期 <span class="qq-required" aria-hidden="true">*</span></span><input id="qqStartDate" type="date" required aria-describedby="qqDateHelp qqDateStatus"></label>
+                        <label><span>结束日期 <span class="qq-required" aria-hidden="true">*</span></span><input id="qqEndDate" type="date" required aria-describedby="qqDateHelp qqDateStatus"></label>
+                        <div class="qq-date-shortcuts" role="group" aria-label="快捷填写日期"><button type="button" class="pager-btn" data-qq-days="7">近 7 天</button><button type="button" class="pager-btn" data-qq-days="30">近 30 天</button></div>
+                    </div>
+                </section>
+                <div class="qq-form-footer">
+                <details class="qq-advanced" open><summary>高级选项</summary><div class="qq-advanced-fields">
                 <label>结果数量<input id="qqMaxPosts" type="number" min="1" max="100" value="20" required></label>
                 <label>翻页上限<input id="qqMaxScrolls" type="number" min="1" max="100" value="10" required></label>
-                </div></div>
+                </div></details>
+                <div class="qq-actions"><button type="submit" class="run-btn" id="qqRunBtn" aria-busy="false" aria-describedby="qqDateStatus" disabled><i class="fas fa-search" aria-hidden="true"></i> <span aria-live="polite">搜索</span></button><button type="button" class="pager-btn" id="qqStopBtn" disabled hidden>停止</button><p id="qqDateStatus" role="status" aria-live="polite">请先选择完整日期范围</p></div>
+                </div>
             </form>
             <div class="qq-toolbar">
                 <label>检索记录<select id="qqHistory" aria-label="选择历史采集任务"><option value="">暂无任务</option></select></label>

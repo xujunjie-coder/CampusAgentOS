@@ -117,14 +117,33 @@
 .collect-page #qqConnectionStatus[data-state="connected"]::before { background:#10b981; }
 .collect-page #qqConnectionStatus[data-state="connecting"]::before { background:#f59e0b; }
 .collect-page #qqConnectionStatus[data-state="error"]::before { background:#ef4444; }
-.collect-page .qq-form { grid-template-columns:minmax(160px,1fr) minmax(220px,3fr) auto; align-items:end; gap:16px; margin:24px 0; }
+.collect-page .qq-form { grid-template-columns:minmax(160px,1fr) minmax(220px,2fr); align-items:end; gap:24px; margin:24px 0; }
 .collect-page .qq-form label { font-size:13px; }
-.collect-page .qq-actions { align-items:center; }
+.collect-page .qq-actions { align-items:center; flex-wrap:wrap; }
 .collect-page .qq-actions [hidden] { display:none; }
-.collect-page .qq-filters { grid-column:1 / -1; }
-.collect-page .qq-filter-title { color:var(--dim); font-size:13px; }
+.collect-page .qq-date-range { grid-column:1 / -1; padding:20px; border-radius:8px; background:#eefaf8; min-width:0; }
+.collect-page .qq-date-heading { display:flex; align-items:center; gap:20px; flex-wrap:wrap; margin-bottom:18px; }
+.collect-page .qq-date-heading h3 { display:flex; align-items:center; gap:10px; font-size:16px; font-weight:600; }
+.collect-page .qq-date-heading h3 > i { color:var(--cwnu-teal); }
+.collect-page .qq-required-badge { padding:3px 8px; border-radius:5px; font-size:12px; color:#fff; background:var(--cwnu-teal); }
+.collect-page .qq-date-heading p { font-size:13px; color:var(--dim); }
+.collect-page .qq-date-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:24px; align-items:end; }
+.collect-page .qq-date-fields input { width:100%; min-height:42px; }
+.collect-page .qq-required { color:#c41230; }
+.collect-page .qq-date-shortcuts { display:flex; align-items:center; gap:12px; min-height:42px; }
+.collect-page .qq-date-shortcuts button { color:var(--cwnu-teal); border-color:var(--cwnu-teal); white-space:nowrap; }
+.collect-page .qq-form-footer { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+.collect-page .qq-advanced { display:flex; align-items:center; gap:20px; flex-wrap:wrap; min-width:0; }
+.collect-page .qq-advanced summary { cursor:pointer; font-weight:600; font-size:14px; color:var(--text-2); flex-shrink:0; white-space:nowrap; }
+.collect-page .qq-advanced-fields { display:inline-flex; flex-wrap:wrap; gap:20px; max-width:100%; }
+.collect-page .qq-advanced-fields label { flex-direction:row; align-items:center; gap:12px; }
+.collect-page .qq-advanced-fields input { width:86px; }
+.collect-page #qqDateStatus { font-size:13px; color:var(--dim); max-width:240px; }
+.collect-page #qqDateStatus.is-error { color:var(--cwnu-crimson); }
+.collect-page #qqRunBtn:disabled { background:#e5e7eb; color:#6b7280; cursor:not-allowed; box-shadow:none; }
+.collect-page .qq-date-fields input[aria-invalid="true"] { border-color:var(--cwnu-crimson); }
+.collect-page .qq-form :is(input, select, button, summary):focus-visible { outline:2px solid var(--cwnu-teal); outline-offset:3px; }
 .collect-page .qq-progress[hidden] { display:none; }
-.collect-page .qq-filter-fields { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding:16px; margin-top:12px; background:var(--bg); border-radius:8px; }
 .collect-page .qq-toolbar { border-top:1px solid var(--line); padding-top:20px; }
 .collect-page .qq-toolbar label { font-size:13px; }
 .collect-page .qq-progress { display:inline-block; padding:6px 10px; font-size:13px; }
@@ -146,12 +165,14 @@
 .collect-page .qq-results > .qq-result > .qq-audit { order:4; }
 @media (max-width:760px) {
     .collect-page .qq-panel .qq-form { grid-template-columns:minmax(0,1fr) minmax(0,2fr); }
-    .collect-page .qq-panel .qq-actions { grid-column:1 / -1; }
-    .collect-page .qq-filter-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .collect-page .qq-date-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+    .collect-page .qq-date-shortcuts { grid-column:1 / -1; }
+    .collect-page .qq-form-footer { align-items:flex-start; }
 }
 @media (max-width:420px) {
     .collect-page .qq-panel .qq-form { grid-template-columns:minmax(0,1fr); }
-    .collect-page .qq-filter-fields { grid-template-columns:minmax(0,1fr); }
+    .collect-page .qq-date-fields { grid-template-columns:minmax(0,1fr); }
+    .collect-page .qq-date-range { padding:16px; }
 }
 @media (max-width: 760px) {
     .collect-page .qq-results { grid-template-columns:repeat(2,minmax(0,1fr)); }

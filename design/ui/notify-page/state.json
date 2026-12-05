@@ -1,0 +1,1 @@
+{"page":"/admin/notify","version":"v02","stage":"implemented","approval":"用户明确要求：直接改前端就行；覆盖本次出图确认步骤","scope":"通知配置页","image":"design/ui/notify-page/notify-desktop-v01.png","implementation_screenshot":"outputs/notify-page-ui/desktop.png","validation":"模拟API验证加载/保存/密码脱敏占位不提交/测试取消；1600、768、390宽度；没有真实发送通知"}

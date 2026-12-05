@@ -2,10 +2,11 @@
 {% extends "base.html" %}
 
 {% block admin_styles %}
-<link rel='stylesheet' href='/static/css/tasks.css?v=20261119a'>
+<link rel='stylesheet' href="{{ static_url('css/tasks.css') }}">
 {% end %}
 
 {% block admin_content %}
+<div class="tasks-page">
 <!-- 调度器状态条 -->
 <div class="task-status" id="taskStatus"
      data-options="{{ json_encode({
@@ -15,62 +16,56 @@
          'notify_channels': notify_channels
      }) }}">
     <div class="task-status-item engine">
-        <span class="k"><i class="fas fa-stopwatch"></i> 调度引擎</span>
+        <span class="k">调度：</span>
         <span class="v" id="taskEngineText">{{ scheduler.get('engine', '') }}</span>
     </div>
     <div class="task-status-item notify-email">
-        <span class="k"><i class="fas fa-envelope"></i> 邮件通知</span>
+        <span class="k">邮件</span>
         <span class="v {% if scheduler['notify']['email']['available'] %}ok{% else %}off{% end %}">
             {% if scheduler['notify']['email']['available'] %}可用{% else %}未配置{% end %}
         </span>
     </div>
     <div class="task-status-item notify-qq">
-        <span class="k"><i class="fab fa-qq"></i> QQ 通知</span>
+        <span class="k">QQ</span>
         <span class="v {% if scheduler['notify']['qq']['available'] %}ok{% else %}off{% end %}">
             {% if scheduler['notify']['qq']['available'] %}可用{% else %}未配置{% end %}
         </span>
     </div>
-    <div class="task-status-note" id="taskEngineNote"><i class="fas fa-info-circle"></i> {{ scheduler.get('note', '') }}</div>
+    <details class="task-menu task-global-menu">
+        <summary>更多 <i class="fas fa-angle-down" aria-hidden="true"></i></summary>
+        <div class="task-menu-panel">
+            <button type="button" id="schedulerReload">重载调度</button>
+            <button type="button" id="notifyTest">通知测试</button>
+        </div>
+    </details>
 </div>
 
-<!-- 功能区 -->
-<div class="layui-form admin-toolbar">
+<div class="task-list-heading"><h2>任务列表</h2><span class="task-count">共 <b id="taskCount">0</b> 项</span><div class="task-primary-actions">
+    <button type="button" class="layui-btn" id="taskAdd"><i class="fas fa-plus"></i> 新增任务</button>
+    <button type="button" class="layui-btn layui-btn-primary" id="taskLogs"><i class="fas fa-list-alt"></i> 执行日志</button>
+</div></div>
+<div class="layui-form task-filters">
     <div class="layui-input-wrap admin-search">
         <div class="layui-input-prefix"><i class="fas fa-search"></i></div>
-        <input type="text" id="taskKeyword" placeholder="按名称 / 简介 / 类型搜索" autocomplete="off" class="layui-input" lay-affix="clear">
+        <input type="text" id="taskKeyword" aria-label="搜索任务" placeholder="搜索任务名称、简介或类型" autocomplete="off" class="layui-input" lay-affix="clear">
     </div>
     <div class="layui-input-inline task-status-filter">
-        <select id="taskStatusFilter" lay-filter="taskStatusFilter">
+        <select aria-label="任务状态" id="taskStatusFilter" lay-filter="taskStatusFilter">
             <option value="">全部状态</option>
             <option value="on">已启用</option>
             <option value="off">已停用</option>
         </select>
     </div>
-    <button type="button" class="layui-btn" id="taskSearch"><i class="fas fa-search"></i> 搜索</button>
+    <button type="button" class="layui-btn" id="taskSearch"><i class="fas fa-search" aria-hidden="true"></i> 搜索</button>
     <button type="button" class="layui-btn layui-btn-primary" id="taskReset"><i class="fas fa-undo"></i> 重置</button>
-    <span class="admin-toolbar-split"></span>
-    <button type="button" class="layui-btn layui-btn-normal" id="taskAdd"><i class="fas fa-plus"></i> 新增任务</button>
-    <button type="button" class="layui-btn layui-btn-primary" id="taskLogs"><i class="fas fa-list-alt"></i> 执行日志</button>
-    <button type="button" class="layui-btn layui-btn-primary" id="schedulerReload"><i class="fas fa-sync-alt"></i> 重载调度</button>
-    <button type="button" class="layui-btn layui-btn-primary" id="notifyTest"><i class="fas fa-bell"></i> 通知测试</button>
-    <span class="admin-toolbar-count">共 <b id="taskCount">0</b> 项</span>
 </div>
 
 <!-- 列表区 -->
-<div class="layui-card admin-card">
-    <div class="layui-card-body admin-list">
-        <div class="admin-table-wrap">
+<div class="task-table-surface">
+    <div class="task-list-body">
+        <div class="admin-table-wrap" tabindex="0" role="region" aria-label="定时任务列表">
             <table class="layui-table" lay-size="sm">
-                <colgroup>
-                    <col width="150">
-                    <col width="100">
-                    <col width="140">
-                    <col width="150">
-                    <col width="150">
-                    <col width="90">
-                    <col width="90">
-                    <col width="230">
-                </colgroup>
+                <colgroup><col style="width:25%"><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:12%"><col style="width:8%"><col style="width:7%"><col style="width:180px"></colgroup>
                 <thead>
                     <tr>
                         <th>任务名称</th>
@@ -92,12 +87,13 @@
 </div>
 
 <!-- 分页区 -->
-<div class="admin-pager">
-    <span class="admin-pager-tip"><i class="fas fa-info-circle"></i> 每页 {{ page_size }} 条</span>
+<div class="task-pager">
+    <span class="admin-pager-tip">每页 {{ page_size }} 条</span>
     <div class="admin-pager-box" id="taskPager"></div>
+</div>
 </div>
 {% end %}
 
 {% block admin_scripts %}
-<script src="/static/js/tasks.js"></script>
+<script src="{{ static_url('js/tasks.js') }}"></script>
 {% end %}

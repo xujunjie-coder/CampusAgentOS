@@ -1,0 +1,45 @@
+/* Shared native date controls for the admin shell, including collection pages.
+   Keep the browser's calendar, clear/today actions and keyboard behavior. */
+body.admin-classic .admin-layout input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"]) {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid #dce1e6;
+    border-radius: 4px;
+    background-color: #fff;
+    color: #364152;
+    color-scheme: light;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+}
+body.admin-classic .admin-layout input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"]):focus {
+    border-color: #16baaa;
+    outline: 2px solid rgba(22, 186, 170, .15);
+    outline-offset: 1px;
+}
+body.admin-classic .admin-layout input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"])::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: .8;
+}
+/* Preserve readable dates and the calendar icon in paired filters on phones. */
+/* Native placeholders follow the OS locale and can mix yyyy/mm with 日. */
+body.admin-classic .admin-layout input[type="date"].admin-date-empty {
+    position: relative;
+}
+body.admin-classic .admin-layout input[type="date"].admin-date-empty::-webkit-datetime-edit {
+    opacity: 0;
+}
+body.admin-classic .admin-layout input[type="date"].admin-date-empty::before {
+    content: "yyyy/mm/dd";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+@media (max-width: 640px) {
+    body.admin-classic .admin-layout .archive-date-inputs input[type="date"] { padding: 0 4px; font-size: 12px; }
+    body.admin-classic .admin-layout .archive-date-inputs input[type="date"]::before { left: 4px; }
+}

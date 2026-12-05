@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [{"id": "messages", "current_revision": "v01", "artifacts": ["messages-desktop-v01.png"], "status": "delivered", "scope": "仅对话明细表格及其操作、分页；统计与筛选布局沿用原版"}],
+  "approvals": [{"page_ids": ["messages"], "revision": "v01", "artifacts": ["messages-desktop-v01.png"], "scope": "仅对话明细表格及其操作、分页", "user_message": "还是用原来的吧，知识对话明细这里的表格可以沿用你这个"}],
+  "verification": {"mode": "真实模板/静态资源，隔离模拟API", "script": "outputs/messages-page-ui/verify.py", "screenshots": ["outputs/messages-page-ui/messages-desktop.png", "outputs/messages-page-ui/messages-1440.png", "outputs/messages-page-ui/messages-narrow.png"], "result": "passed", "service_restarted": false}
+}

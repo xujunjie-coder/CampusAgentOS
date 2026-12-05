@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [
+    {
+      "id": "tasks-page",
+      "current_revision": "v01",
+      "artifacts": [
+        "tasks-desktop-v01.png"
+      ],
+      "status": "delivered"
+    }
+  ],
+  "approvals": [
+    {
+      "revision": "v01",
+      "user_message": "可以",
+      "date": "2026-12-04",
+      "scope": "定时任务桌面v01实现及窄屏适配"
+    }
+  ]
+}

@@ -54,22 +54,60 @@
 
     // 调度引擎英文标识 → 中文展示
     var ENGINE_LABEL = {
-        apscheduler: "APScheduler（支持间隔 + Cron）",
-        tornado: "Tornado 事件循环（降级，仅间隔自动排程）",
-        disabled: "已关闭（SCHEDULER_ENABLED=0）"
+        apscheduler: "APScheduler",
+        tornado: "Tornado（仅间隔）",
+        disabled: "已关闭"
     };
     var STATUS_LABEL = { success: "成功", failed: "失败", running: "运行中", "": "未运行" };
     var STATUS_CLS = { success: "task-st ok", failed: "task-st bad", running: "task-st run", "": "task-st none" };
 
     function schedText(row) {
         if (row.schedule_type === "cron") {
-            return '<i class="fas fa-calendar-alt"></i> Cron <code>' + esc(row.cron_expr) + '</code>';
+            var expr = String(row.cron_expr || '').trim();
+            var daily = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/.exec(expr);
+            if (daily && Number(daily[1]) < 60 && Number(daily[2]) < 24) {
+                var time = daily[2].padStart(2, '0') + ':' + daily[1].padStart(2, '0');
+                return '<span title="' + esc(expr) + '">每天 ' + time + '</span>';
+            }
+            return '<details><summary>自定义定时</summary><code>' + esc(expr) + '</code></details>';
         }
         var s = parseInt(row.interval_seconds, 10) || 0;
-        var human = s >= 86400 ? (s / 86400).toFixed(s % 86400 ? 1 : 0) + " 天"
-            : s >= 3600 ? (s / 3600).toFixed(s % 3600 ? 1 : 0) + " 小时"
-            : s >= 60 ? Math.round(s / 60) + " 分钟" : s + " 秒";
-        return '<i class="fas fa-stopwatch"></i> 每 ' + esc(human);
+        var parts = [];
+        [[86400, '天'], [3600, '小时'], [60, '分钟'], [1, '秒']].forEach(function (unit) {
+            var count = Math.floor(s / unit[0]);
+            if (count > 0) parts.push(count + ' ' + unit[1]);
+            s %= unit[0];
+        });
+        return '<i class="fas fa-stopwatch"></i> 每 ' + esc(parts.join(' ') || '0 秒');
+    }
+
+    function timeText(value) {
+        var text = String(value || "");
+        var match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/.exec(text);
+        return match ? '<span>' + match[1] + '</span><span>' + match[2] + '</span>' : esc(text || '—');
+    }
+
+    function bindMenus() {
+        var root = document.querySelector('.tasks-page');
+        root.addEventListener('toggle', function (event) {
+            if (!event.target.matches('.task-menu[open]')) return;
+            root.querySelectorAll('.task-menu[open]').forEach(function (menu) {
+                if (menu !== event.target) menu.open = false;
+            });
+        }, true);
+        document.addEventListener('click', function (event) {
+            root.querySelectorAll('.task-menu[open]').forEach(function (menu) {
+                if (!menu.contains(event.target) || event.target.closest('button')) menu.open = false;
+            });
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') return;
+            root.querySelectorAll('.task-menu[open]').forEach(function (menu) {
+                menu.open = false;
+                menu.querySelector('summary').focus();
+                event.stopPropagation();
+            });
+        });
     }
 
     /* ============================================================
@@ -120,6 +158,7 @@
                 else if (act === "logs") LogsModule.open(row);
                 else if (act === "del") self.del(row);
             });
+            bindMenus();
             this.load(1);
         },
 
@@ -144,13 +183,10 @@
                     count: d.total,
                     limit: 20,
                     curr: self.page,
-                    layout: ["count", "prev", "page", "next", "skip"],
+                    layout: d.total <= 20 ? ["count", "prev", "page", "next"] : ["count", "prev", "page", "next", "skip"],
                     jump: function (obj, first) { if (!first) self.load(obj.curr); }
                 });
-                // 行内启停开关（lay-filter=taskRow<id> 独立容器需分别渲染皮肤）
-                $("taskBody").querySelectorAll("tr.task-row.layui-form").forEach(function (tr) {
-                    L.form.render("checkbox", tr.getAttribute("lay-filter"));
-                });
+
             }).catch(function () {
                 $("taskBody").innerHTML = '<tr><td colspan="8" class="admin-empty"><i class="fas fa-exclamation-triangle"></i> 加载失败，请刷新重试</td></tr>';
             });
@@ -164,19 +200,20 @@
             return '' +
                 '<tr class="task-row layui-form" data-id="' + t.id + '" lay-filter="' + swFilter + '">' +
                 '  <td class="task-name"><div class="n" title="' + esc(t.name) + '">' + esc(t.name) + '</div>' +
-                '    <div class="d">' + (esc(t.description) || "无简介") + '</div></td>' +
+                '    <div class="d">' + esc(t.description) + '</div></td>' +
                 '  <td><span class="task-type-tag">' + esc(typeLabel) + '</span></td>' +
                 '  <td class="task-sched">' + schedText(t) + '</td>' +
-                '  <td class="task-time">' + (esc(t.last_run_at) || "—") + '</td>' +
-                '  <td class="task-time">' + (esc(t.next_run_at) || "—") + '</td>' +
+                '  <td class="task-time">' + timeText(t.last_run_at) + '</td>' +
+                '  <td class="task-time">' + timeText(t.next_run_at) + '</td>' +
                 '  <td><span class="' + stCls + '">' + esc(st) + '</span></td>' +
-                '  <td><input type="checkbox" name="taskToggle" lay-skin="switch" lay-text="启用|停用" lay-filter="taskToggle" data-id="' + t.id + '"' + (t.enabled ? " checked" : "") + '></td>' +
-                '  <td class="task-ops">' +
-                '    <button type="button" class="layui-btn layui-btn-xs" data-act="run" data-id="' + t.id + '" title="立即运行一次"><i class="fas fa-play"></i> 运行</button>' +
-                '    <button type="button" class="layui-btn layui-btn-xs layui-btn-normal" data-act="edit" data-id="' + t.id + '"><i class="fas fa-edit"></i> 编辑</button>' +
-                '    <button type="button" class="layui-btn layui-btn-xs layui-btn-primary" data-act="logs" data-id="' + t.id + '"><i class="fas fa-list-alt"></i> 日志</button>' +
-                '    <button type="button" class="layui-btn layui-btn-xs layui-btn-danger" data-act="del" data-id="' + t.id + '"><i class="fas fa-trash-alt"></i> 删除</button>' +
-                '  </td>' +
+                '  <td><input type="checkbox" name="taskToggle" role="switch" aria-label="启停 ' + esc(t.name) + '" lay-ignore data-id="' + t.id + '"' + (t.enabled ? " checked" : "") + '></td>' +
+                '  <td class="task-ops"><div class="task-row-actions">' +
+                '    <button type="button" class="task-link" data-act="run" data-id="' + t.id + '" title="立即运行一次">运行</button>' +
+                '    <button type="button" class="task-link edit" data-act="edit" data-id="' + t.id + '">编辑</button>' +
+                '    <button type="button" class="task-link logs" data-act="logs" data-id="' + t.id + '">日志</button>' +
+                '    <details class="task-menu task-row-menu"><summary aria-label="更多任务操作">⋯</summary><div class="task-menu-panel">' +
+                '    <button type="button" class="task-delete" data-act="del" data-id="' + t.id + '">删除任务</button></div></details>' +
+                '  </div></td>' +
                 "</tr>";
         },
 
@@ -231,7 +268,7 @@
             L.layer.open({
                 type: 1,
                 title: isEdit ? "编辑定时任务 · " + esc(row.name) : "新增定时任务",
-                area: ["640px", "600px"],
+                area: [Math.min(640, innerWidth - 24) + "px", Math.min(600, innerHeight - 100) + "px"],
                 shadeClose: false,
                 content: html,
                 btn: ["保存", "取消"],
@@ -345,7 +382,7 @@
                 '  <div class="tip" style="padding:0 16px;color:#8a94a6;">将发送一条测试通知，用于验证 SMTP / webhook 配置是否正确。</div>' +
                 "</div>";
             L.layer.open({
-                type: 1, title: "通知渠道测试", area: ["460px", "240px"], content: html,
+                type: 1, title: "通知渠道测试", area: [Math.min(460, innerWidth - 24) + "px", Math.min(240, innerHeight - 100) + "px"], content: html,
                 btn: ["发送测试", "取消"],
                 success: function (layero) { L.form.render(null, "notifyTestForm"); },
                 yes: function (index, layero) {
@@ -416,7 +453,7 @@
             L.layer.open({
                 type: 1,
                 title: '<i class="fas fa-list-alt"></i> 任务执行日志' + (row ? " · " + esc(row.name) : ""),
-                area: ["820px", "600px"],
+                area: [Math.min(820, innerWidth - 24) + "px", Math.min(600, innerHeight - 100) + "px"],
                 shadeClose: true,
                 content: '<div class="task-logs"><table class="layui-table" lay-size="sm">' +
                     '<thead><tr><th width="120">任务</th><th width="90">触发</th><th width="80">状态</th>' +
@@ -455,12 +492,14 @@
 
     /* 启停开关事件（全局委托，一次注册） */
     function bindSwitchEvents() {
-        L.form.on("switch(taskToggle)", function (data) {
-            var el = data.elem;
-            var id = parseInt(el.getAttribute("data-id"), 10);
-            if (!id) return;
-            api("POST", "/api/admin/tasks/" + id + "/toggle", { enabled: el.checked ? 1 : 0 }).then(function () {
-                L.layer.msg(el.checked ? "已启用" : "已停用", { icon: 1 });
+        $('taskBody').addEventListener('change', function (event) {
+            var el = event.target;
+            if (!el.matches('input[name="taskToggle"]')) return;
+            var taskId = parseInt(el.getAttribute('data-id'), 10);
+            if (!taskId) return;
+            el.disabled = true;
+            api('POST', '/api/admin/tasks/' + taskId + '/toggle', { enabled: el.checked ? 1 : 0 }).then(function () {
+                L.layer.msg(el.checked ? '已启用' : '已停用', { icon: 1 });
                 TaskModule.load(TaskModule.page);
             }).catch(function () { TaskModule.load(TaskModule.page); });
         });

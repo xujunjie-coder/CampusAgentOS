@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "phase": "delivered",
+  "pages": [{"id": "qq-search-dates", "current_revision": "v01", "artifacts": ["qq-search-dates-desktop-v01.png"], "status": "delivered"}],
+  "approvals": [{"page_ids": ["qq-search-dates"], "revision": "v01", "scope": "频道检索表单布局、必填日期与快捷日期实现", "user_message": "可以"}]
+}

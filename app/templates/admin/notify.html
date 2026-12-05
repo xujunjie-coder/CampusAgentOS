@@ -1,131 +1,33 @@
-{# 通知配置页（/admin/notify）：双栏等高布局 + 统一渠道状态卡，数据走 /api/admin/notify/config 读写 #}
 {% extends "base.html" %}
-
-{% block admin_styles %}
-<link rel='stylesheet' href='/static/css/notify.css?v=20261119a'>
-{% end %}
-
+{% block admin_styles %}<link rel="stylesheet" href="{{ static_url('css/notify.css') }}">{% end %}
 {% block admin_content %}
-<!-- 渠道可用性状态条 -->
-<div class="notify-status" id="notifyStatus">
-    <div class="notify-status-item">
-        <span class="k"><i class="fas fa-envelope"></i> 邮件通知</span>
-        <span class="v" id="statusEmail">加载中...</span>
-    </div>
-    <div class="notify-status-item">
-        <span class="k"><i class="fab fa-qq"></i> QQ 通知</span>
-        <span class="v" id="statusQQ">加载中...</span>
-    </div>
-    <div class="notify-status-note">
-        <i class="fas fa-info-circle"></i> 配置优先落入系统设置表，未填写的字段自动回退环境变量（.env）。
-    </div>
+<div class="notify-page"><div class="notify-columns">
+<section class="notify-channel" aria-labelledby="emailHeading">
+<header class="notify-channel-header"><h2 id="emailHeading"><i class="fas fa-envelope" aria-hidden="true"></i> 邮件通知</h2><span class="v" id="statusEmail" role="status">加载中...</span></header>
+<form class="layui-form" id="formEmail" lay-filter="formEmail">
+<div class="layui-form-item"><label class="layui-form-label" for="smtpHost">SMTP 服务器</label><div class="layui-input-block"><input id="smtpHost" type="text" name="notify_smtp_host" placeholder="smtp.qq.com" autocomplete="off" class="layui-input"></div></div>
+<div class="notify-field-row">
+<div class="layui-form-item"><label class="layui-form-label" for="smtpPort">端口</label><div class="layui-input-block"><input id="smtpPort" type="text" name="notify_smtp_port" placeholder="465" autocomplete="off" class="layui-input"></div></div>
+<div class="layui-form-item"><label class="layui-form-label" for="smtpSsl">加密协议</label><div class="layui-input-block"><select id="smtpSsl" name="notify_smtp_ssl"><option value="1">SSL (465)</option><option value="0">STARTTLS (587)</option></select></div></div>
 </div>
-
-<!-- 双栏配置表单 -->
-<div class="row g-3">
-    <div class="col-xl-6">
-        <div class="layui-card admin-card notify-card h-100">
-            <div class="layui-card-header"><i class="fas fa-mail-bulk"></i> 邮件 SMTP 配置</div>
-            <div class="layui-card-body">
-                <form class="layui-form" id="formEmail" lay-filter="formEmail">
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">SMTP 服务器</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="notify_smtp_host" placeholder="如 smtp.qq.com" autocomplete="off" class="layui-input">
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">端口与协议</label>
-                        <div class="layui-input-inline" style="width:120px;">
-                            <input type="text" name="notify_smtp_port" placeholder="465" autocomplete="off" class="layui-input">
-                        </div>
-                        <div class="layui-input-inline" style="width:160px;">
-                            <select name="notify_smtp_ssl">
-                                <option value="1">SSL (465)</option>
-                                <option value="0">STARTTLS (587)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">SMTP 账号</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="notify_smtp_user" placeholder="发件邮箱账号" autocomplete="off" class="layui-input">
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">密码/授权码</label>
-                        <div class="layui-input-block">
-                            <input type="password" name="notify_smtp_password" placeholder="SMTP 授权码（非登录密码）" autocomplete="new-password" class="layui-input" id="smtpPwd">
-                            <div class="notify-hint">QQ 邮箱：设置 &gt; 账户 &gt; 开启 SMTP &gt; 获取授权码</div>
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">发件人</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="notify_mail_from" placeholder="通常为 SMTP 账号" autocomplete="off" class="layui-input">
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">收件人</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="notify_mail_to" placeholder="多个邮箱用逗号分隔" autocomplete="off" class="layui-input">
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-xl-6">
-        <div class="layui-card admin-card notify-card h-100">
-            <div class="layui-card-header"><i class="fab fa-qq"></i> QQ 消息通知配置</div>
-            <div class="layui-card-body">
-                <form class="layui-form" id="formQQ" lay-filter="formQQ">
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">Webhook URL</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="notify_qq_webhook_url" placeholder="QQ 机器人 Webhook（优先使用）" autocomplete="off" class="layui-input">
-                            <div class="notify-hint">在 QQ 开放平台创建机器人后获取，配置此项将优先通过 Webhook 推送</div>
-                        </div>
-                    </div>
-                    <fieldset class="layui-elem-field layui-field-title" style="margin:22px 0 16px;">
-                        <legend style="font-size:12.5px;color:#64748b;">或使用 QQ 邮箱 SMTP（二选一）</legend>
-                    </fieldset>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">QQ 邮箱</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="notify_qq_smtp_user" placeholder="your_qq@qq.com" autocomplete="off" class="layui-input">
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">授权码</label>
-                        <div class="layui-input-block">
-                            <input type="password" name="notify_qq_smtp_password" placeholder="QQ 邮箱 SMTP 授权码" autocomplete="new-password" class="layui-input">
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label">收件人</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="notify_qq_to" placeholder="目标 QQ 邮箱，多个逗号分隔" autocomplete="off" class="layui-input">
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 底部统一操作条 -->
+<div class="layui-form-item"><label class="layui-form-label" for="smtpUser">SMTP 账号</label><div class="layui-input-block"><input id="smtpUser" type="text" name="notify_smtp_user" placeholder="发件邮箱" autocomplete="off" class="layui-input"></div></div>
+<div class="layui-form-item"><label class="layui-form-label" for="smtpPwd">密码 / 授权码</label><div class="layui-input-block"><input id="smtpPwd" type="password" name="notify_smtp_password" placeholder="SMTP 密码或授权码" autocomplete="new-password" class="layui-input"></div></div>
+<div class="notify-field-row">
+<div class="layui-form-item"><label class="layui-form-label" for="mailFrom">发件人</label><div class="layui-input-block"><input id="mailFrom" type="text" name="notify_mail_from" placeholder="发件邮箱" autocomplete="off" class="layui-input"></div></div>
+<div class="layui-form-item"><label class="layui-form-label" for="mailTo">收件人</label><div class="layui-input-block"><input id="mailTo" type="text" name="notify_mail_to" placeholder="多个邮箱用逗号分隔" autocomplete="off" class="layui-input"></div></div>
+</div></form></section>
+<section class="notify-channel" aria-labelledby="qqHeading">
+<header class="notify-channel-header"><h2 id="qqHeading"><i class="fab fa-qq" aria-hidden="true"></i> QQ 通知</h2><span class="v" id="statusQQ" role="status">加载中...</span></header>
+<form class="layui-form" id="formQQ" lay-filter="formQQ">
+<div class="layui-form-item"><label class="layui-form-label" for="qqWebhook">Webhook URL（优先）</label><div class="layui-input-block"><input id="qqWebhook" type="text" name="notify_qq_webhook_url" placeholder="Webhook 地址" autocomplete="off" class="layui-input"></div></div>
+<fieldset class="notify-smtp-group"><legend>QQ 邮箱 SMTP</legend>
+<div class="layui-form-item"><label class="layui-form-label" for="qqSmtpUser">QQ 邮箱</label><div class="layui-input-block"><input id="qqSmtpUser" type="text" name="notify_qq_smtp_user" placeholder="QQ 邮箱" autocomplete="off" class="layui-input"></div></div>
+<div class="layui-form-item"><label class="layui-form-label" for="qqSmtpPassword">授权码</label><div class="layui-input-block"><input id="qqSmtpPassword" type="password" name="notify_qq_smtp_password" placeholder="SMTP 授权码" autocomplete="new-password" class="layui-input"></div></div>
+<div class="layui-form-item"><label class="layui-form-label" for="qqTo">收件人</label><div class="layui-input-block"><input id="qqTo" type="text" name="notify_qq_to" placeholder="多个邮箱用逗号分隔" autocomplete="off" class="layui-input"></div></div>
+</fieldset></form></section></div>
 <div class="notify-actions">
-    <button type="button" class="layui-btn" id="btnSaveNotify">
-        <i class="fas fa-save"></i> 保存配置
-    </button>
-    <button type="button" class="layui-btn layui-btn-primary" id="btnTestNotify">
-        <i class="fas fa-paper-plane"></i> 测试发送
-    </button>
-</div>
+<button type="button" class="layui-btn" id="btnSaveNotify"><i class="fas fa-save" aria-hidden="true"></i> 保存配置</button>
+<button type="button" class="layui-btn layui-btn-primary" id="btnTestNotify"><i class="fas fa-paper-plane" aria-hidden="true"></i> 测试发送</button>
+</div></div>
 {% end %}
-
-{% block admin_scripts %}
-<script src="/static/js/notify.js"></script>
-{% end %}
+{% block admin_scripts %}<script src="{{ static_url('js/notify.js') }}"></script>{% end %}

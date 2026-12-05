@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "phase": "awaiting_approval",
+  "pages": [{"id":"sessions","current_revision":"v01","artifacts":["sessions-desktop-v01.png"],"status":"awaiting_approval"}],
+  "approvals": [],
+  "visual_review": "已检查中文、十列表头、按钮完整性与整体对齐。实现时每页20条沿用现有固定配置，图片下拉外观不增加切换条数功能；筛选标签位置按图片水平对齐。"
+}
