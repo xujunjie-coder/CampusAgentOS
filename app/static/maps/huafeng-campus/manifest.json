@@ -1242,10 +1242,10 @@
     },
     {
       "id": "hf-bldg-0054",
-      "name": "一期（北区）未命名建筑 54",
+      "name": "桃园餐厅",
       "osmRef": "way/1350180890",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "canteen",
       "modelGrade": "M1+",
       "status": "needs-review",
       "confidence": {
@@ -1253,12 +1253,16 @@
         "z": "C",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         807.701,
         732.859
       ],
-      "levels": null
+      "levels": null,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0055",
@@ -1422,10 +1426,10 @@
     },
     {
       "id": "hf-bldg-0063",
-      "name": "一期（北区）未命名建筑 63",
+      "name": "朝阳楼（北侧楼块）",
       "osmRef": "way/1412385686",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "teaching",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -1433,12 +1437,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         411.631,
         382.184
       ],
-      "levels": 5
+      "levels": 5,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0064",
@@ -1502,10 +1510,10 @@
     },
     {
       "id": "hf-bldg-0067",
-      "name": "一期（北区）未命名建筑 67",
+      "name": "朝阳楼（东翼）",
       "osmRef": "relation/18526503",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "teaching",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -1513,12 +1521,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         463.855,
         351.371
       ],
-      "levels": 4
+      "levels": 4,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0068",
@@ -1562,10 +1574,10 @@
     },
     {
       "id": "hf-bldg-0070",
-      "name": "一期（北区）未命名建筑 70",
+      "name": "朝阳楼（西翼）",
       "osmRef": "relation/18526502",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "teaching",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -1573,12 +1585,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         368.533,
         337.299
       ],
-      "levels": 4
+      "levels": 4,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0071",
@@ -1722,10 +1738,10 @@
     },
     {
       "id": "hf-bldg-0078",
-      "name": "一期（北区）未命名建筑 78",
+      "name": "办公大楼（东北侧楼块）",
       "osmRef": "way/1349747270",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "landmark",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -1733,12 +1749,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         548.757,
         178.946
       ],
-      "levels": 3
+      "levels": 3,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0079",
@@ -1762,10 +1782,10 @@
     },
     {
       "id": "hf-bldg-0080",
-      "name": "一期（北区）未命名建筑 80",
+      "name": "办公大楼（主体楼块）",
       "osmRef": "way/1349747271",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "landmark",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -1773,12 +1793,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         529.775,
         149.912
       ],
-      "levels": 6
+      "levels": 6,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0081",
@@ -1802,10 +1826,10 @@
     },
     {
       "id": "hf-bldg-0082",
-      "name": "一期（北区）未命名建筑 82",
+      "name": "办公大楼（西南侧楼块）",
       "osmRef": "way/1349747268",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "landmark",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -1813,12 +1837,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         510.384,
         128.062
       ],
-      "levels": 3
+      "levels": 3,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0083",
@@ -1842,10 +1870,10 @@
     },
     {
       "id": "hf-bldg-0084",
-      "name": "一期（北区）未命名建筑 84",
+      "name": "音乐厅",
       "osmRef": "way/1354345691",
       "campusZone": "一期（北区）",
-      "category": "candidate",
+      "category": "landmark",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -1853,12 +1881,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         379.553,
         112.434
       ],
-      "levels": 2
+      "levels": 2,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0085",
@@ -2376,10 +2408,10 @@
     },
     {
       "id": "hf-bldg-0107",
-      "name": "二期（南区）未命名建筑 107",
+      "name": "致远楼",
       "osmRef": "way/1350180902",
       "campusZone": "二期（南区）",
-      "category": "candidate",
+      "category": "teaching",
       "modelGrade": "M2",
       "status": "needs-review",
       "confidence": {
@@ -2387,12 +2419,16 @@
         "z": "B",
         "roof": "C"
       },
-      "verification": "candidate",
+      "verification": "named",
       "centerLocalEN": [
         264.804,
         -299.167
       ],
-      "levels": 5
+      "levels": 5,
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0108",

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "building-evidence-review",
-  "reviewedAt": "2026-11-24",
+  "reviewedAt": "2026-12-09",
   "scope": "hf-bldg-0001..hf-bldg-0115",
   "geometryModified": false,
   "tencent3dCompared": false,
@@ -555,11 +555,24 @@
       "reviewStatus": "needs-review",
       "osmRef": "way/1350180890",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。对应西河片区校园东北端、游泳池西北侧楼块。建筑轮廓与高度沿用 OSM 模型。",
         "OSM 未标注层数，楼高按占地面积估算，非实测值。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 54"
+      "references": [
+        {
+          "title": "腾讯地图 · 桃园餐厅与游泳池",
+          "url": "https://map.qq.com/?center=106.0724%2C30.8241&l=18"
+        },
+        {
+          "title": "西华师范大学 2024 年考点须知",
+          "url": "https://www.chinakaoyan.com/info/article/id/526477.shtml"
+        }
+      ],
+      "modelName": "桃园餐厅",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0055",
@@ -654,11 +667,24 @@
       "reviewStatus": "needs-review",
       "osmRef": "way/1412385686",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。括号内为楼块位置说明。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（5 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 63"
+      "references": [
+        {
+          "title": "腾讯地图 · 朝阳楼周边",
+          "url": "https://map.qq.com/?center=106.0683%2C30.8210&l=18"
+        },
+        {
+          "title": "西华师范大学华凤校区西河片区平面图",
+          "url": "https://yjsy.cwnu.edu.cn/__local/7/9A/B9/FBD6E65B27830C8C7888BEDB864_551DAA17_2D060.jpg"
+        }
+      ],
+      "modelName": "朝阳楼（北侧楼块）",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0064",
@@ -698,11 +724,24 @@
       "reviewStatus": "needs-review",
       "osmRef": "relation/18526503",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。括号内为楼块位置说明。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（4 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 67"
+      "references": [
+        {
+          "title": "腾讯地图 · 朝阳楼周边",
+          "url": "https://map.qq.com/?center=106.0683%2C30.8210&l=18"
+        },
+        {
+          "title": "西华师范大学华凤校区西河片区平面图",
+          "url": "https://yjsy.cwnu.edu.cn/__local/7/9A/B9/FBD6E65B27830C8C7888BEDB864_551DAA17_2D060.jpg"
+        }
+      ],
+      "modelName": "朝阳楼（东翼）",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0068",
@@ -731,11 +770,24 @@
       "reviewStatus": "needs-review",
       "osmRef": "relation/18526502",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。括号内为楼块位置说明。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（4 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 70"
+      "references": [
+        {
+          "title": "腾讯地图 · 朝阳楼周边",
+          "url": "https://map.qq.com/?center=106.0683%2C30.8210&l=18"
+        },
+        {
+          "title": "西华师范大学华凤校区西河片区平面图",
+          "url": "https://yjsy.cwnu.edu.cn/__local/7/9A/B9/FBD6E65B27830C8C7888BEDB864_551DAA17_2D060.jpg"
+        }
+      ],
+      "modelName": "朝阳楼（西翼）",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0071",
@@ -819,11 +871,28 @@
       "reviewStatus": "needs-review",
       "osmRef": "way/1349747270",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。括号内为楼块位置说明。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（3 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 78"
+      "references": [
+        {
+          "title": "高德地图 · 朝阳门周边",
+          "url": "https://www.amap.com/place/B03310PWIV"
+        },
+        {
+          "title": "腾讯地图 · 朝阳门周边",
+          "url": "https://map.qq.com/?center=106.0694%2C30.8187&l=18"
+        },
+        {
+          "title": "西华师范大学华凤校区西河片区平面图",
+          "url": "https://yjsy.cwnu.edu.cn/__local/7/9A/B9/FBD6E65B27830C8C7888BEDB864_551DAA17_2D060.jpg"
+        }
+      ],
+      "modelName": "办公大楼（东北侧楼块）",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0079",
@@ -841,11 +910,28 @@
       "reviewStatus": "needs-review",
       "osmRef": "way/1349747271",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。括号内为楼块位置说明。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（6 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 80"
+      "references": [
+        {
+          "title": "高德地图 · 朝阳门周边",
+          "url": "https://www.amap.com/place/B03310PWIV"
+        },
+        {
+          "title": "腾讯地图 · 朝阳门周边",
+          "url": "https://map.qq.com/?center=106.0694%2C30.8187&l=18"
+        },
+        {
+          "title": "西华师范大学华凤校区西河片区平面图",
+          "url": "https://yjsy.cwnu.edu.cn/__local/7/9A/B9/FBD6E65B27830C8C7888BEDB864_551DAA17_2D060.jpg"
+        }
+      ],
+      "modelName": "办公大楼（主体楼块）",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0081",
@@ -863,11 +949,28 @@
       "reviewStatus": "needs-review",
       "osmRef": "way/1349747268",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。括号内为楼块位置说明。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（3 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 82"
+      "references": [
+        {
+          "title": "高德地图 · 朝阳门周边",
+          "url": "https://www.amap.com/place/B03310PWIV"
+        },
+        {
+          "title": "腾讯地图 · 朝阳门周边",
+          "url": "https://map.qq.com/?center=106.0694%2C30.8187&l=18"
+        },
+        {
+          "title": "西华师范大学华凤校区西河片区平面图",
+          "url": "https://yjsy.cwnu.edu.cn/__local/7/9A/B9/FBD6E65B27830C8C7888BEDB864_551DAA17_2D060.jpg"
+        }
+      ],
+      "modelName": "办公大楼（西南侧楼块）",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0083",
@@ -885,11 +988,24 @@
       "reviewStatus": "needs-review",
       "osmRef": "way/1354345691",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。对应朝阳门西北、音乐楼南侧的低层楼块。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（2 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "一期（北区）未命名建筑 84"
+      "references": [
+        {
+          "title": "高德地图 · 朝阳门周边",
+          "url": "https://www.amap.com/place/B03310PWIV"
+        },
+        {
+          "title": "腾讯地图 · 朝阳门周边",
+          "url": "https://map.qq.com/?center=106.0694%2C30.8187&l=18"
+        }
+      ],
+      "modelName": "音乐厅",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0085",
@@ -1168,11 +1284,24 @@
       "reviewStatus": "needs-review",
       "osmRef": "way/1350180902",
       "issues": [
-        "OSM 底图中该建筑有轮廓但未填写楼名，属于待核验候选楼块。",
+        "名称依据公开地图或校园平面图核对。即原田家炳教学楼 A 栋，位于宁静楼西北侧。建筑轮廓与高度沿用 OSM 模型。",
         "楼高按 OSM 标注层数（5 层 × 3.4 m）估算，非实测建筑立面。"
       ],
-      "references": [],
-      "modelName": "二期（南区）未命名建筑 107"
+      "references": [
+        {
+          "title": "腾讯地图 · 西山片区致远楼周边",
+          "url": "https://map.qq.com/?center=106.0679%2C30.8145&l=18"
+        },
+        {
+          "title": "西华师范大学华凤校区西山片区平面图",
+          "url": "https://yjsy.cwnu.edu.cn/__local/1/8A/52/81006E434D91097AE1868C21FAA_26B72901_404FE.jpg"
+        }
+      ],
+      "modelName": "致远楼",
+      "nameSource": {
+        "type": "public-map",
+        "date": "2026-12-09"
+      }
     },
     {
       "id": "hf-bldg-0108",

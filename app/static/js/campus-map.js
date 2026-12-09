@@ -328,6 +328,7 @@
         var isGate = feature.kind === "gate";
         var isPlace = feature.kind === "place";
         var isPointMarker = isGate || isPlace;
+        var hasPublicMapName = feature.nameSource && feature.nameSource.type === "public-map";
         var cat = featureCategory(feature);
         var box = bounds.get(id);
         var position = isPointMarker ? [root.position.x, -root.position.z] : feature.centerLocalEN;
@@ -345,7 +346,8 @@
             catBadge.textContent = (CATEGORY_LABELS[cat] || "建筑") + (feature.campusZone ? " · " + feature.campusZone : "");
         }
         document.getElementById("mapDetailId").textContent = id;
-        document.getElementById("mapDetailReview").textContent = isGate ? "位置示意" : isPlace ? "OSM 景观定位" : feature.nameSource ? "用户校正名称" : "信息待核验";
+        document.getElementById("mapDetailReview").textContent = isGate ? "位置示意" : isPlace ? "OSM 景观定位"
+            : hasPublicMapName ? "公开地图核对" : feature.nameSource ? "用户校正名称" : "信息待核验";
         document.getElementById("mapDetailPosition").textContent = "E " + Math.round(position[0]) + " m · N " + Math.round(position[1]) + " m";
         document.getElementById("mapDetailHeightRow").hidden = isPointMarker;
         var hMeters = Math.round(box.max.y - box.min.y);
@@ -355,7 +357,9 @@
         var extraIssue = review && Array.isArray(review.issues) && review.issues.find(function (msg) {
             return msg.indexOf("OSM 中有") === 0 || msg.indexOf("未填写楼名") !== -1;
         });
-        document.getElementById("mapDetailNote").textContent = isPointMarker ? feature.note : feature.nameSource
+        document.getElementById("mapDetailNote").textContent = isPointMarker ? feature.note : hasPublicMapName
+            ? ((review && review.issues && review.issues[0]) || "名称依据公开地图或校园平面图核对。建筑轮廓与高度沿用 OSM 模型。")
+            : feature.nameSource
             ? "名称依据用户提供的校园截图校正。" + (feature.parentId ? "分栋位置按截图示意，当前模型仍为连体轮廓；" : "") + "建筑轮廓与高度沿用 OSM 模型，尚非实测。"
             : conflict
             ? "清单与模型内部名称（" + review.modelName + "）有差异，需现场校对。位置与高度均取自模型。"

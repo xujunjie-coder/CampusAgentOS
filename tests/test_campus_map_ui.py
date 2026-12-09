@@ -99,6 +99,20 @@ async def main():
         assert await page.locator("#mapStatus").is_hidden()
         await page.screenshot(path=str(OUTPUT / "desktop-huafeng.png"), full_page=True)
 
+        for name, feature_id in (
+            ("办公大楼（主体楼块）", "hf-bldg-0080"),
+            ("桃园餐厅", "hf-bldg-0054"),
+            ("致远楼", "hf-bldg-0107"),
+        ):
+            await page.locator("#mapSearch").fill(name)
+            await page.locator("#mapSearch").press("ArrowDown")
+            await page.locator("#mapSearch").press("Enter")
+            assert await page.locator("#mapDetailName").inner_text() == name
+            assert await page.locator("#mapDetailId").inner_text() == feature_id
+            assert await page.locator("#mapDetailReview").inner_text() == "公开地图核对"
+            assert "建筑轮廓与高度沿用 OSM 模型" in await page.locator("#mapDetailNote").inner_text()
+            await page.locator("#mapCloseDetail").click()
+
         for width in (390, 320):
             await page.set_viewport_size({"width": width, "height": 844})
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
