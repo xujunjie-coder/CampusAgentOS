@@ -232,7 +232,6 @@
 
     // 空状态欢迎屏（西华师大现代校园白蓝风 + 三大场景快捷提问卡）
     function showEmptyTip() {
-        var name = currentAssistant ? currentAssistant.name : "华师小助手";
         app.classList.toggle("is-temporary-empty", temporaryChat);
         if (temporaryChat) {
             messagesEl.innerHTML =
@@ -254,37 +253,10 @@
             '    </svg>' +
             '  </div>' +
             '  <h2 class="chat-welcome-title">你好，欢迎来到西华师大智慧校园</h2>' +
-            '  <p class="chat-welcome-sub">勤奋 · 求实 · 敬业 · 创新 ｜ 当前由「<span class="chat-empty-agent">' + escHtml(name) + '</span>」为你解答学业、就业与校园生活问题</p>' +
-            '  <div class="chat-welcome-grid">' +
-            '    <div class="chat-welcome-card">' +
-            '      <div class="chat-welcome-ico is-navy"><i class="fas fa-graduation-cap"></i></div>' +
-            '      <div class="chat-welcome-head">学业与奖助</div>' +
-            '      <div class="chat-welcome-desc">奖学金评定 / 选课学分 / 图书馆指南</div>' +
-            '      <div class="chat-welcome-chips">' +
-            '        <button type="button" class="chat-welcome-chip js-prompt-chip" data-prompt="西华师范大学国家奖学金和校级奖学金怎么评定？">奖学金评定细则</button>' +
-            '        <button type="button" class="chat-welcome-chip js-prompt-chip" data-prompt="请介绍一下学分修读、选课与毕业要求有哪些注意事项？">选课与学分要求</button>' +
-            '      </div>' +
-            '    </div>' +
-            '    <div class="chat-welcome-card">' +
-            '      <div class="chat-welcome-ico is-crimson"><i class="fas fa-rocket"></i></div>' +
-            '      <div class="chat-welcome-head">就业与升学</div>' +
-            '      <div class="chat-welcome-desc">考研推免政策 / 三方协议 / 校园招聘</div>' +
-            '      <div class="chat-welcome-chips">' +
-            '        <button type="button" class="chat-welcome-chip js-prompt-chip" data-prompt="西华师范大学应届生推免（保研）和考研升学有哪些支持政策？">考研推免政策</button>' +
-            '        <button type="button" class="chat-welcome-chip js-prompt-chip" data-prompt="毕业生签订三方协议和办理档案派遣需要注意什么？">三方协议指南</button>' +
-            '      </div>' +
-            '    </div>' +
-            '    <div class="chat-welcome-card">' +
-            '      <div class="chat-welcome-ico is-teal"><i class="fas fa-heartbeat"></i></div>' +
-            '      <div class="chat-welcome-head">心理与生活</div>' +
-            '      <div class="chat-welcome-desc">情绪压力疏导 / 双校区交通 / 食堂住宿</div>' +
-            '      <div class="chat-welcome-chips">' +
-            '        <button type="button" class="chat-welcome-chip js-prompt-chip" data-prompt="华凤校区和北湖校区之间的交通、食堂与生活服务是怎样的？">双校区生活指南</button>' +
-            '        <button type="button" class="chat-welcome-chip js-prompt-chip" data-prompt="最近复习压力比较大、容易焦虑失眠，学校有哪些心理咨询资源或调节建议？">情绪疏导与心理预约</button>' +
-            '      </div>' +
-            '    </div>' +
-            '  </div>' +
+            '  <p class="chat-welcome-sub">当前由「<span class="chat-empty-agent"></span>」为你服务 · <span class="chat-empty-agent-desc"></span></p>' +
+            '  <div class="chat-welcome-grid"></div>' +
             '</div>';
+        paintAssistantWelcome();
     }
 
     // ---------- 消息构造 ----------
@@ -705,7 +677,130 @@
     }
     window.cwnuConfirm = customConfirm;
 
-    // 三处同步：输入区按钮、侧栏人设卡、旁侧提示
+    var campusWelcomeCards = [
+        ["graduation-cap", "学业与奖助", "奖学金评定 / 选课学分 / 图书馆指南", [
+            ["奖学金评定细则", "西华师范大学国家奖学金和校级奖学金怎么评定？"],
+            ["选课与学分要求", "请介绍一下学分修读、选课与毕业要求有哪些注意事项？"],
+        ]],
+        ["rocket", "就业与升学", "考研推免政策 / 三方协议 / 校园招聘", [
+            ["考研推免政策", "西华师范大学应届生推免（保研）和考研升学有哪些支持政策？"],
+            ["三方协议指南", "毕业生签订三方协议和办理档案派遣需要注意什么？"],
+        ]],
+        ["heartbeat", "心理与生活", "情绪压力疏导 / 双校区交通 / 食堂住宿", [
+            ["双校区生活指南", "华凤校区和北湖校区之间的交通、食堂与生活服务是怎样的？"],
+            ["情绪疏导与心理预约", "最近复习压力比较大、容易焦虑失眠，学校有哪些心理咨询资源或调节建议？"],
+        ]],
+    ];
+
+    var assistantWelcomeCards = new Map([
+        ["华师小助手", campusWelcomeCards],
+        ["西华师大小助手", campusWelcomeCards],
+        ["旅行规划师", [
+            ["route", "行程规划", "目的地 / 景点 / 每日安排", [
+                ["规划成都两日游", "请帮我规划一份从南充出发的成都周末两日游行程。"],
+                ["安排慢节奏旅行", "请安排一份适合和家人出游的阆中两日行程，每半天最多安排一个主要景点。"],
+            ]],
+            ["wallet", "交通与预算", "往返交通 / 住宿 / 费用估算", [
+                ["估算周末旅行预算", "请按交通、住宿、餐饮和门票估算从南充到重庆两日游的人均预算。"],
+                ["比较交通方案", "从南充到乐山旅行，高铁和自驾在时间、费用和便利性上有什么区别？"],
+            ]],
+            ["umbrella", "天气与出行准备", "天气 / 行李 / 备选活动", [
+                ["查询目的地天气", "请查询成都下个周末的天气，并给出适合的穿衣和出行建议。"],
+                ["安排雨天备选行程", "如果重庆旅行期间遇到下雨，请推荐半天的室内活动。"],
+            ]],
+        ]],
+        ["西华师范大学文案生成助手", [
+            ["lightbulb", "选题与角度", "校园活动 / 公众号 / 宣传主题", [
+                ["构思迎新推文选题", "请为校园迎新公众号推文设计三个选题，并说明各自的切入角度。"],
+                ["提炼活动宣传亮点", "我准备宣传一场校园读书分享会，请帮我提炼三个面向学生的宣传亮点。"],
+            ]],
+            ["list", "提纲与结构", "通知 / 推文 / 活动报道", [
+                ["列活动推文提纲", "请为校园志愿服务活动的公众号报道列一份分段提纲。"],
+                ["列活动通知提纲", "请列出一份校园讲座通知需要交代的信息和推荐结构。"],
+            ]],
+            ["pen", "写作与润色", "起草文案 / 修改措辞 / 压缩篇幅", [
+                ["起草活动招募文案", "请起草一份校园志愿者招募文案，把时间、地点和报名方式留成待补项。"],
+                ["润色已有文案", "我会发一段校园活动文案，请帮我改得简洁自然，并保留原意。"],
+            ]],
+        ]],
+        ["新闻检索助手", [
+            ["search", "查找新闻", "关键词 / 时间范围 / 发布渠道", [
+                ["查找近期校园新闻", "请检索过去一周西华师范大学发布的校园新闻，附标题、发布日期和来源链接。"],
+                ["查找政策报道", "请检索近期高校毕业生就业政策相关报道，并给出原始发布来源。"],
+            ]],
+            ["newspaper", "整理报道", "主题摘要 / 时间线 / 来源", [
+                ["整理新闻时间线", "请把我接下来提供的新闻链接按发布时间梳理成时间线。"],
+                ["汇总同一主题报道", "请检索近期关于高校毕业生供需见面会的报道，并提炼各篇报道的要点与链接。"],
+            ]],
+            ["link", "核对来源", "首发来源 / 发布时间 / 多方对照", [
+                ["追溯新闻原始来源", "我会提供一条新闻线索，请帮我找到可核查的原始发布页面。"],
+                ["对照不同报道", "我会提供同一事件的两篇报道，请比较它们的说法并列出来源。"],
+            ]],
+        ]],
+        ["就业顾问", [
+            ["compass", "职业方向", "岗位探索 / 能力盘点 / 求职规划", [
+                ["梳理职业方向", "请先问我专业、兴趣和实习经历，再帮我梳理适合探索的职业方向。"],
+                ["制定求职计划", "请帮我列一份毕业生四周求职准备计划。"],
+            ]],
+            ["file-alt", "简历与投递", "简历结构 / 经历表达 / 岗位匹配", [
+                ["检查简历结构", "我会贴一份去掉个人信息的简历，请给我结构和表达方面的改进建议。"],
+                ["改写项目经历", "请示范如何把一段课程项目经历写成适合校招简历的条目。"],
+            ]],
+            ["comments", "面试准备", "自我介绍 / 模拟面试 / 复盘", [
+                ["练习面试自我介绍", "请帮我准备一份一分钟的校招面试自我介绍提纲。"],
+                ["进行模拟面试", "请扮演校园招聘面试官，每次问一个问题，并根据我的回答给出改进建议。"],
+            ]],
+        ]],
+        ["心理健康助手", [
+            ["heartbeat", "压力调节", "备考压力 / 放松练习 / 情绪记录", [
+                ["缓解备考紧张", "我最近复习时容易紧张，可以怎样安排休息和练习放松？"],
+                ["开始记录情绪", "请给我一个简单的每日情绪记录模板。"],
+            ]],
+            ["moon", "作息与习惯", "睡前放松 / 学习节奏 / 自我照顾", [
+                ["调整睡前习惯", "临睡前我总在想第二天的任务，有哪些可以尝试的放松方法？"],
+                ["安排学习与休息", "请帮我设计一个学习压力大时也容易坚持的休息安排。"],
+            ]],
+            ["hands-helping", "沟通与求助", "人际沟通 / 表达感受 / 校园支持", [
+                ["和室友沟通作息", "我和室友的作息不同，请帮我想几句适合开启沟通的话。"],
+                ["了解校园心理支持", "如果我想寻求校园心理支持，可以先了解哪些求助渠道？"],
+            ]],
+        ]],
+    ]);
+
+    function renderWelcomeCards(cards) {
+        var colors = ["is-navy", "is-crimson", "is-teal"];
+        return cards.map(function (card, index) {
+            var [icon, title, description, prompts] = card;
+            var buttons = prompts.map(function ([label, prompt]) {
+                return '<button type="button" class="chat-welcome-chip js-prompt-chip" data-prompt="' +
+                    escHtml(prompt) + '">' + escHtml(label) + '</button>';
+            }).join("");
+            return '<div class="chat-welcome-card">' +
+                '<div class="chat-welcome-ico ' + colors[index] + '" aria-hidden="true"><i class="fas fa-' + icon + '"></i></div>' +
+                '<div class="chat-welcome-head">' + escHtml(title) + '</div>' +
+                '<div class="chat-welcome-desc">' + escHtml(description) + '</div>' +
+                '<div class="chat-welcome-chips">' + buttons + '</div></div>';
+        }).join("");
+    }
+
+    function paintAssistantWelcome() {
+        var name = messagesEl.querySelector(".chat-empty-agent");
+        if (!name) return;
+        var assistant = currentAssistant;
+        name.textContent = (assistant && assistant.name) || "华师小助手";
+        messagesEl.querySelector(".chat-empty-agent-desc").textContent =
+            (assistant && assistant.description && assistant.description.trim()) || "可以在下方输入你想咨询的问题";
+        var cards = assistant && assistantWelcomeCards.get(assistant.name.trim());
+        messagesEl.querySelector(".chat-welcome-grid").innerHTML = renderWelcomeCards(cards || []);
+    }
+
+    function paintInputPlaceholder() {
+        var name = currentAssistant && currentAssistant.name;
+        inputEl.placeholder = sessionArchived ? "恢复会话后可继续对话" :
+            name ? "向「" + name + "」发送消息…" :
+                temporaryChat ? "发送消息…" : "请输入你想了解的校园问题...";
+    }
+
     function paintCurrentAssistant() {
         var preferred = $("collaborationPreferred");
         var hint = $("collaborationHint");
@@ -722,8 +817,8 @@
         asst.icon.className = iconClass(a && a.avatar) + " chat-asst-icon";
         if ($("sideAgentIcon")) $("sideAgentIcon").className = iconClass(a && a.avatar);
         if ($("sideAgentName")) $("sideAgentName").textContent = name;
-        var emptyAgentEl = messagesEl && messagesEl.querySelector(".chat-empty-agent");
-        if (emptyAgentEl) emptyAgentEl.textContent = name;
+        paintAssistantWelcome();
+        paintInputPlaceholder();
         if (!a) {
             asst.tip.hidden = false;
             asst.tip.textContent = "无可用助理，请到后台「数字员工」启用";
@@ -1232,8 +1327,7 @@
         sendEl.disabled = busy || sessionChanging || sessionArchived;
         if ($("deepThinkingBtn")) $("deepThinkingBtn").disabled = busy || sessionChanging || sessionArchived;
         inputEl.disabled = sessionArchived;
-        inputEl.placeholder = sessionArchived ? "恢复会话后可继续对话" :
-            (temporaryChat ? "发送消息…" : "请输入你想了解的校园问题...");
+        paintInputPlaceholder();
         var sessionList = $("chatSessionList");
         if (sessionList) sessionList.classList.toggle("is-busy", busy || sessionChanging);
         sendEl.classList.toggle("is-busy", busy);

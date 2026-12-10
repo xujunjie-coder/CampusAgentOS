@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
 from tornado.template import Loader
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,12 +18,17 @@ async def main():
         static_url=lambda path: "/static/" + path,
         _tt_modules=SimpleNamespace(xsrf_form_html=lambda: b'<input name="_xsrf" value="test" hidden>'),
     )
-    assistant = {"id": 1, "name": "校园助手", "tools": [], "avatar": "fas fa-robot"}
+    assistant = {"id": 1, "name": "西华师大小助手", "tools": [], "avatar": "fas fa-robot"}
+    travel = {**assistant, "id": 2, "name": "旅行规划师", "description": "规划行程并估算预算"}
+    custom = {**assistant, "id": 3, "name": "自定义助手"}
+    assistants = {item["id"]: item for item in (assistant, travel, custom)}
+    selected = assistant
     histories, requests = {}, []
     pending, release = asyncio.Event(), asyncio.Event()
     summary = "已核对资料的适用年份与来源。\n<script>sample</script>"
 
     async def route(request_route):
+        nonlocal selected
         request = request_route.request
         url = urlsplit(request.url)
         if url.path == "/":
@@ -34,7 +39,10 @@ async def main():
                 return await request_route.fulfill(path=str(file))
             return await request_route.abort()
         if url.path == "/api/assistants":
-            payload = {"list": [assistant], "selected_id": 1, "selected": assistant}
+            payload = {"list": list(assistants.values()), "selected_id": selected["id"], "selected": selected}
+        elif url.path == "/api/assistants/select":
+            selected = assistants[request.post_data_json["employee_id"]]
+            payload = {"ok": True, "selected": selected}
         elif url.path == "/api/history":
             query = parse_qs(url.query)
             session = query.get("session_id", ["default"])[0]
@@ -81,6 +89,39 @@ async def main():
         await page.locator("#sendBtn:not([disabled])").wait_for()
         button = page.locator("#deepThinkingBtn")
         assert await button.get_attribute("aria-pressed") == "false"
+
+        composer = page.locator("#chatInput")
+        campus_cards = ["学业与奖助", "就业与升学", "心理与生活"]
+        travel_cards = ["行程规划", "交通与预算", "天气与出行准备"]
+        card_titles = page.locator(".chat-welcome-head")
+        await expect(composer).to_have_attribute("placeholder", "向「西华师大小助手」发送消息…")
+        await expect(card_titles).to_have_text(campus_cards)
+        await composer.fill("周末出行草稿")
+        await page.locator("#chatAsstBtn").click()
+        await page.locator('[data-asst-id="2"]').click()
+        await expect(composer).to_have_attribute("placeholder", "向「旅行规划师」发送消息…")
+        await expect(composer).to_have_value("周末出行草稿")
+        await expect(page.locator(".chat-empty-agent")).to_have_text("旅行规划师")
+        await expect(page.locator(".chat-empty-agent-desc")).to_have_text(travel["description"])
+        await expect(card_titles).to_have_text(travel_cards)
+        await page.reload()
+        await expect(composer).to_have_attribute("placeholder", "向「旅行规划师」发送消息…")
+        await expect(page.locator(".chat-empty-agent-desc")).to_have_text(travel["description"])
+        await expect(card_titles).to_have_text(travel_cards)
+        await page.get_by_role("button", name="规划成都两日游").click()
+        await page.locator("#sendBtn:not([disabled])").wait_for()
+        assert requests[-1]["employee_id"] == 2
+        assert "成都周末两日游" in requests[-1]["message"]
+        await page.locator("#clearBtn").click()
+        await expect(card_titles).to_have_text(travel_cards)
+        await page.locator("#chatAsstBtn").click()
+        await page.locator('[data-asst-id="3"]').click()
+        await expect(composer).to_have_attribute("placeholder", "向「自定义助手」发送消息…")
+        await expect(card_titles).to_have_count(0)
+        await page.locator("#chatAsstBtn").click()
+        await page.locator('[data-asst-id="1"]').click()
+        await expect(composer).to_have_attribute("placeholder", "向「西华师大小助手」发送消息…")
+        await expect(card_titles).to_have_text(campus_cards)
 
         async def send(text):
             await page.locator("#chatInput").fill(text)
