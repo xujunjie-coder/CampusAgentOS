@@ -156,6 +156,8 @@ class QQChannelCommentsHandler(CollectApiHandler):
     def get(self,run_id,item_id):
         if not self.guard():
             return
+        # The worker writes post content and images before publishing the finished status.
+        job = repository.comment_job(int(item_id))
         item = self.checked_item(run_id,item_id)
         if not item:
             return
@@ -164,10 +166,11 @@ class QQChannelCommentsHandler(CollectApiHandler):
         except ValueError:
             self.deny(400,'页码必须是整数')
             return
-        self.write_json({'ok':True,'job':repository.comment_job(int(item_id)),
+        metadata = json.loads(item.get('metadata') or '{}')
+        self.write_json({'ok':True,'job':job,
                          'post_content':item['content'],
-                         'post_images':json.loads(item.get('metadata') or '{}').get('images',[]),
-                         'post_is_excerpt':json.loads(item.get('metadata') or '{}').get('is_excerpt',False),
+                         'post_images':metadata.get('images',[]),
+                         'post_is_excerpt':metadata.get('is_excerpt',False),
                          'items':repository.items(int(run_id),page,post_id=item['post_id'])})
 
     @tornado.web.authenticated

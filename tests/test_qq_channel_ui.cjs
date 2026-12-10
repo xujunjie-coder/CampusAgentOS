@@ -14,8 +14,10 @@ class Element {
     addEventListener(event,callback) { this.events[event]=callback; }
     contains() { return false; }
     blur() {}
+    decode() { return this.src.endsWith('/broken.jpg') ? Promise.reject(new Error('broken image')) : Promise.resolve(); }
     querySelector(selector) { return walk(this).find(node=>(node.className||'').split(' ').includes(selector.slice(1))) || null; }
     showModal() { this.open=true; }
+    close() { this.open=false; }
 }
 function walk(node) { return node.children.flatMap(child=>[child,...walk(child)]); }
 const requests=[];
@@ -27,7 +29,7 @@ const document={createElement:tag=>new Element(tag),getElementById:id=>{
 const context={document,window:{},URL,setTimeout,clearTimeout,fetch:async(url,options={})=>{
     requests.push({url,options});
     return {ok:true,json:async()=>({ok:true,post_content:'读取的完整正文',post_is_excerpt:false,
-        post_images:['https://example.com/post.jpg','javascript:alert(1)','https://example.com/post.jpg'],
+        post_images:['https://example.com/post.jpg','javascript:alert(1)','https://example.com/post.jpg','https://example.com/broken.jpg'],
         job:{status:'finished',message:'读取结束',progress:{scanned_comments:1,expected_comments:1}},
         items:{total:4,page_size:300,list:[
             {id:12,external_id:'c_one',kind:'comment',author:'甲',content:'普通反馈',metadata:{}},
@@ -38,7 +40,7 @@ const context={document,window:{},URL,setTimeout,clearTimeout,fetch:async(url,op
 }};
 let source=fs.readFileSync('app/static/js/qq-channel.js','utf8');
 source=source.slice(0,source.indexOf("    $('qqForm').addEventListener"))+
-    'window.test={renderItem,setRun:function(id){runId=id;}};})();';
+    'window.test={renderItem,closeReview,setRun:function(id){runId=id;}};})();';
 vm.createContext(context);vm.runInContext(source,context);
 context.window.test.setRun(7);
 const card=context.window.test.renderItem({id:11,kind:'post',content:'腾讯搜索摘要',matched:['校园跑'],
@@ -50,7 +52,7 @@ assert.equal(audit.hidden,true,'review controls stay collapsed');
 const review=card.children.find(node=>node.textContent==='查看帖子与评论 →');
 assert.ok(review);
 review.events.click();
-setImmediate(()=>{
+setImmediate(async()=>{
     assert.equal(audit.hidden,false);
     assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
     assert.ok(requests.every(r=>r.url.startsWith('/api/collect/qq/runs/7/items/11/comments')),
@@ -64,17 +66,27 @@ setImmediate(()=>{
     assert.ok(!walk(comments).some(node=>node.textContent==='不应重复的父帖子'),'comments omit repeated context');
     assert.equal(all.filter(node=>node.className==='qq-review-row').length,1,'one review form for the entire post');
     const gallery=all.find(node=>node.className==='qq-post-gallery');
-    assert.equal(gallery.children.length,1,'deduplicate original images and reject unsafe URL schemes');
+    assert.equal(gallery.children.length,2,'deduplicate original images and reject unsafe URL schemes');
     const image=gallery.children[0].children[0];
     assert.equal(image.tagName,'img');
     assert.equal(image.src,'https://example.com/post.jpg');
     assert.equal(gallery.children[0].href,image.src,'image opens its original source');
-    image.events.error();
-    assert.ok(gallery.children[0].children[0].textContent.includes('图片加载失败'),'failed images have a usable original link');
+    assert.equal(gallery.children[1].href,'https://example.com/broken.jpg');
+    assert.ok(gallery.children[1].children[0].textContent.includes('图片加载失败'),'failed images have a usable original link');
     const list=comments.querySelector('.qq-reader-list');
     assert.equal(list.children.length,2,'a parent thread and an unmatched reply remain visible');
     assert.ok(walk(list.children[0]).some(node=>node.textContent==='第一条回复'),'reply is nested under its comment');
     const more=walk(list.children[0]).find(node=>node.className==='qq-reader-more');
     assert.ok(walk(more).some(node=>node.textContent==='第二条回复'),'additional replies are expandable');
-    console.log('PASS: selected-thread requests, single full post, nested replies, and post-only review controls');
+    context.window.test.closeReview();
+    const second=context.window.test.renderItem({id:22,kind:'post',content:'另一篇帖子',matched:[],
+        review_status:'pending',url:'https://pd.qq.com/g/CWNUpindao/post/B_two'});
+    second.children.find(node=>node.textContent==='查看帖子与评论 →').events.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(content.querySelector('.qq-reader-list'),'the second post has an attached comment panel');
+    context.window.test.closeReview();
+    review.events.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(content.querySelector('.qq-reader-list'),'reopening the first card reattaches its comment panel');
+    console.log('PASS: selected-thread requests, comment panel across post switches, nested replies, and post-only review controls');
 });

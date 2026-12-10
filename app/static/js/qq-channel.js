@@ -97,10 +97,8 @@
         var dialog=$('qqReviewDialog');
         if (dialog && dialog.open && dialog.close) dialog.close();
     }
-    function showReview(item,audit) {
-        var dialog=$('qqReviewDialog'),content=$('qqReviewContent');
-        if (!dialog || !content) return;
-        content.replaceChildren();
+    function showReview(review,data,gallery) {
+        var item=review.item, audit=review.audit;
         var thread = el('div',null,'qq-thread');
         var post = el('section',null,'qq-thread-post');
         var header = el('div',null,'qq-thread-author');
@@ -110,19 +108,17 @@
         var link = el('a','在 QQ 查看原帖','qq-thread-link');
         link.href=safeLink(item.url); link.target='_blank'; link.rel='noopener noreferrer';
         header.append(byline,link); post.appendChild(header);
-        var body = el('div',item.content,'qq-thread-body');
-        post.appendChild(body);
-        var gallery=el('div',null,'qq-post-gallery');
-        post.appendChild(gallery);
-        renderPostImages(gallery,(item.metadata || {}).images || []);
-        if (openReview) { openReview.postBody=body; openReview.postGallery=gallery; }
-        var commentArea=audit.querySelector('.qq-comments');
+        var body = data.post_is_excerpt === false && typeof data.post_content === 'string' ? data.post_content : item.content;
+        post.append(el('div',body,'qq-thread-body'),gallery);
+        var commentArea=el('section',null,'qq-comments');
+        commentArea.setAttribute('aria-label','帖子评论');
+        renderComments(commentArea,review,data);
         var tools=el('details',null,'qq-thread-review');
+        audit.hidden = false;
         tools.appendChild(el('summary','整帖审核')); tools.appendChild(audit);
-        post.appendChild(tools); thread.appendChild(post);
-        if (commentArea) thread.appendChild(commentArea);
-        content.appendChild(thread);
-        if (!dialog.open && dialog.showModal) dialog.showModal();
+        post.appendChild(tools); thread.append(post,commentArea);
+        review.area=commentArea;
+        $('qqReviewContent').replaceChildren(thread);
     }
     function renderItem(item, inComments) {
         if (inComments) return renderComment(item);
@@ -152,14 +148,8 @@
             var review = el('button','查看帖子与评论 →','pager-btn'); review.type = 'button'; review.title='查看全文和评论';
             audit.hidden = true;
             review.addEventListener('click',function () {
-                clearTimeout(commentTimer);
-                openReview = {runId:runId,itemId:item.id,page:1};
-                audit.hidden = false; review.disabled = true;
-                showReview(item,audit);
-                commentArea.textContent = '正在请求读取当前帖评论…';
-                api('/api/collect/qq/runs/' + runId + '/items/' + item.id + '/comments',{}).then(function () {
-                    return loadComments(commentArea,item.id);
-                }).catch(function (e) { commentArea.textContent = e.message; }).finally(function () { review.disabled = false; });
+                openReview = {runId:runId,itemId:item.id,item:item,audit:audit,page:1};
+                requestComments(openReview);
             });
             card.appendChild(review);
         }
@@ -197,13 +187,13 @@
             }).catch(error).finally(function () { button.disabled = false; });
         });
         row.append(select, reason, button); audit.appendChild(row);
-        if (item.kind === 'post' && !inComments) {
-            var commentArea = el('div',null,'qq-comments'); audit.appendChild(commentArea);
-            if (openReview && openReview.runId === runId && openReview.itemId === item.id) {
+        if (item.kind === 'post' && openReview && openReview.runId === runId && openReview.itemId === item.id) {
+            if (openReview.area) {
                 audit.hidden = false;
-                showReview(item,audit);
-                loadComments(commentArea,item.id).catch(function (e) { commentArea.textContent = e.message; });
+                openReview.audit.replaceWith(audit);
             }
+            openReview.item = item;
+            openReview.audit = audit;
         }
         if (!audit.parentNode) card.appendChild(audit);
         if (item.reviewer) card.appendChild(el('small', '审核人：' + item.reviewer + ' · ' + item.reviewed_at));
@@ -219,21 +209,19 @@
             try { var url=new URL(source); return url.protocol==='https:' && !url.username; }
             catch(e) { return false; }
         })));
-        var signature=JSON.stringify(urls);
-        if(gallery.dataset.images===signature) return;
-        gallery.dataset.images=signature;
-        gallery.replaceChildren();
-        urls.forEach(function(source,index){
+        return Promise.all(urls.map(function(source,index){
             var link=el('a',null,'qq-post-image');
             link.href=source; link.target='_blank'; link.rel='noopener noreferrer';
             link.setAttribute('aria-label','查看帖子图片 '+(index+1)+' 原图');
-            var image=el('img'); image.src=source; image.alt='帖子图片 '+(index+1);
-            image.loading='lazy'; image.referrerPolicy='no-referrer';
-            image.addEventListener('error',function(){
-                link.replaceChildren(el('span','图片加载失败，点击查看原图','qq-image-error'));
-            });
+            var image=el('img'); image.alt='帖子图片 '+(index+1);
+            image.referrerPolicy='no-referrer'; image.src=source;
             link.appendChild(image); gallery.appendChild(link);
-        });
+            var imageTimer;
+            var timeout=new Promise(function(resolve,reject){imageTimer=setTimeout(reject,15000);});
+            return Promise.race([image.decode(),timeout]).catch(function(){
+                link.replaceChildren(el('span','图片加载失败，点击查看原图','qq-image-error'));
+            }).finally(function(){clearTimeout(imageTimer);});
+        }));
     }
     function renderComment(item) {
         var row=el('article',null,'qq-reader-comment'+(item.kind==='reply'?' is-reply':''));
@@ -273,41 +261,83 @@
         });
         return list;
     }
-    function loadComments(area,itemId) {
+    function renderComments(area,review,data) {
+        var p=data.job.progress || {}, items=data.items;
+        area.replaceChildren();
+        var heading=el('div',null,'qq-reader-heading');
+        heading.append(el('h3','评论'+(p.expected_comments == null ? '' : ' '+p.expected_comments)),el('span','已读取 '+(p.scanned_comments || 0)+' 条'));
+        area.appendChild(heading);
+        (p.warnings || []).forEach(function (w) { area.appendChild(el('p',w,'panel-tip')); });
+        area.appendChild(renderCommentThreads(items.list));
+        if (!items.list.length) area.appendChild(el('p','当前尚无已读取评论。'));
+        var pages=Math.max(1,Math.ceil(items.total/items.page_size));
+        review.page=items.page || review.page;
+        if (pages <= 1) return;
+        var pager=el('div',null,'qq-pagination');
+        var previous=el('button','上一页','pager-btn'), next=el('button','下一页','pager-btn');
+        previous.type=next.type='button'; previous.disabled=review.page<=1; next.disabled=review.page>=pages;
+        previous.addEventListener('click',function(){review.page--;loadComments(review);});
+        next.addEventListener('click',function(){review.page++;loadComments(review);});
+        pager.append(previous,el('span',review.page+'/'+pages+' 页'),next);
+        area.appendChild(pager);
+    }
+    function reviewIsOpen(review) {
+        return openReview === review && review.runId === runId && $('qqReviewDialog').open;
+    }
+    function showCommentError(review,message) {
+        if (!reviewIsOpen(review)) return;
+        var panel=el('div',null,review.area ? '' : 'qq-review-state');
+        var status=el('p',message,'qq-reader-status');
+        status.setAttribute('role','alert');
+        var retry=el('button','重试读取本帖评论','pager-btn');
+        retry.type='button';
+        retry.addEventListener('click',function(){
+            retry.disabled=true;
+            if (review.area) loadComments(review);
+            else requestComments(review);
+        });
+        panel.append(status,retry);
+        (review.area || $('qqReviewContent')).replaceChildren(panel);
+    }
+    function requestComments(review) {
         clearTimeout(commentTimer);
-        if (!openReview || openReview.runId !== runId || openReview.itemId !== itemId) return Promise.resolve();
-        var selectedRun = runId, selectedPage = openReview.page;
-        return api('/api/collect/qq/runs/' + selectedRun + '/items/' + itemId + '/comments?page=' + selectedPage).then(function (data) {
-            if (!openReview || runId !== selectedRun || openReview.itemId !== itemId || !area.isConnected) return;
-            if (!area.contains(document.activeElement)) {
-                area.replaceChildren();
-                var job=data.job, p=job && job.progress || {};
-                if (typeof data.post_content === 'string' && data.post_is_excerpt === false) {
-                    openReview.postBody.textContent=data.post_content;
-                }
-                if (Array.isArray(data.post_images)) renderPostImages(openReview.postGallery,data.post_images);
-                var heading=el('div',null,'qq-reader-heading');
-                heading.append(el('h3','评论'+(p.expected_comments == null ? '' : ' '+p.expected_comments)),el('span','已读取 '+(p.scanned_comments || 0)+' 条'));
-                area.appendChild(heading);
-                if(job && ['finished','stopped'].indexOf(job.status)===-1) area.appendChild(el('p',(states[job.status] || job.status)+' · '+job.message,'qq-reader-status'));
-                (p.warnings || []).forEach(function (w) { area.appendChild(el('p',w,'panel-tip')); });
-                area.appendChild(renderCommentThreads(data.items.list));
-                if (!data.items.list.length) area.appendChild(el('p','当前尚无已读取评论。'));
-                var pager=el('div',null,'qq-pagination'), pages=Math.max(1,Math.ceil(data.items.total/data.items.page_size));
-                var previous=el('button','上一页','pager-btn'), next=el('button','下一页','pager-btn');
-                previous.type=next.type='button'; previous.disabled=selectedPage<=1; next.disabled=selectedPage>=pages;
-                previous.addEventListener('click',function(){openReview.page--;loadComments(area,itemId).catch(error);});
-                next.addEventListener('click',function(){openReview.page++;loadComments(area,itemId).catch(error);});
-                pager.append(previous,el('span',selectedPage+'/'+pages+' 页'),next); if(pages>1) area.appendChild(pager);
-                if (job && ['failed','interrupted'].indexOf(job.status)!==-1) {
-                    var retry=el('button','重试读取本帖评论','pager-btn'); retry.type='button';
-                    retry.addEventListener('click',function(){api('/api/collect/qq/runs/'+selectedRun+'/items/'+itemId+'/comments',{}).then(function(){return loadComments(area,itemId);}).catch(error);});
-                    area.appendChild(retry);
-                }
+        var loading=el('div',null,'qq-review-state');
+        loading.setAttribute('role','status');
+        var spinner=el('i',null,'fas fa-spinner qq-search-spinner');
+        spinner.setAttribute('aria-hidden','true');
+        loading.append(spinner,el('p','正在加载帖子和评论…'));
+        $('qqReviewContent').replaceChildren(loading);
+        var dialog=$('qqReviewDialog');
+        if (!dialog.open) dialog.showModal();
+        return api('/api/collect/qq/runs/' + review.runId + '/items/' + review.itemId + '/comments',{}).then(function () {
+            return loadComments(review);
+        }).catch(function(e){showCommentError(review,e.message);});
+    }
+    function loadComments(review) {
+        if (!reviewIsOpen(review)) return;
+        var selectedPage=review.page;
+        return api('/api/collect/qq/runs/' + review.runId + '/items/' + review.itemId + '/comments?page=' + selectedPage).then(function (data) {
+            if (!reviewIsOpen(review) || review.page !== selectedPage) return;
+            var job=data.job;
+            if (job && ['queued','running'].indexOf(job.status)!==-1) {
+                commentTimer=setTimeout(function(){loadComments(review);},1000);
+                return;
             }
-            if (data.job && ['queued','running'].indexOf(data.job.status)!==-1) {
-                commentTimer=setTimeout(function(){loadComments(area,itemId).catch(error);},2500);
+            if (!job || job.status !== 'finished') {
+                showCommentError(review,job && job.message || '帖子和评论加载失败，请重试');
+                return;
             }
+            if (review.area) {
+                renderComments(review.area,review,data);
+                return;
+            }
+            var gallery=el('div',null,'qq-post-gallery');
+            var images=Array.isArray(data.post_images) ? data.post_images : (review.item.metadata || {}).images;
+            return renderPostImages(gallery,images).then(function(){
+                if (reviewIsOpen(review)) showReview(review,data,gallery);
+            });
+        }).catch(function(e){
+            if (review.page === selectedPage) showCommentError(review,e.message);
         });
     }
     function loadConnection() {
@@ -392,7 +422,9 @@
     $('qqReviewFilter').addEventListener('change', function () { closeReview();page = 1; loadRun().catch(error); });
     $('qqRefreshBtn').addEventListener('click', function () { loadHistory(false).catch(error); });
     $('qqReviewClose').addEventListener('click',closeReview);
-    $('qqReviewDialog').addEventListener('close',function(){clearTimeout(commentTimer);openReview=null;});
+    $('qqReviewDialog').addEventListener('close',function(){
+        if (!this.open) { clearTimeout(commentTimer); openReview=null; }
+    });
     $('qqConnectBtn').addEventListener('click',function(){
         $('qqConnectBtn').disabled=true;
         api('/api/collect/qq/connection',{channel:$('qqChannel').value.trim()}).then(loadConnection).catch(function(e){$('qqConnectionStatus').textContent=e.message;$('qqConnectBtn').disabled=false;});

@@ -59,6 +59,9 @@
 .collect-page .qq-review-dialog::backdrop { background:rgba(15,23,42,.45); }
 .collect-page .qq-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
 .collect-page .qq-dialog-header h2 { font-size:18px; }
+.collect-page .qq-review-state { display:grid; place-content:center; justify-items:center; gap:12px; min-height:min(220px,40dvh); padding:16px; text-align:center; color:var(--text-2); }
+.collect-page .qq-review-state .qq-search-spinner { color:var(--cwnu-teal); font-size:24px; }
+.collect-page .qq-review-state .qq-reader-status { margin:0; }
 .collect-page .qq-thread { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:28px; }
 .collect-page .qq-thread-post { min-width:0; padding:12px 0; }
 .collect-page .qq-thread-author { display:flex; gap:10px; align-items:center; }
