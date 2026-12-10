@@ -57,6 +57,23 @@ async def main():
         assert await page.locator("#mapBuildingDetail").is_visible()
         assert "图书馆" in await page.locator("#mapDetailName").inner_text()
         await page.locator("#mapCloseDetail").click()
+        await page.locator("#mapSearch").fill("第二学生食堂")
+        await page.locator("#mapSearch").press("ArrowDown")
+        await page.locator("#mapSearch").press("Enter")
+        detail = page.locator("#mapBuildingDetail")
+        assert await page.locator("#mapDetailName").inner_text() == "第二学生食堂"
+        assert await page.locator("#mapDetailPosition").inner_text() == "E 193 m · N 199 m"
+        assert await page.locator("#mapDetailHeight").inner_text() == "4 m"
+        assert await detail.locator("#mapDetailReview, #mapDetailNote, #mapDetailId").count() == 0
+        await page.locator("#mapDetailFocus").press("Enter")
+        assert await detail.is_visible()
+        await page.locator("#mapStage").screenshot(path=str(OUTPUT / "detail-desktop.png"))
+        await page.locator("#mapDetailMeasure").click()
+        assert await detail.is_hidden()
+        assert await page.locator("#mapMeasurePanel").is_visible()
+        assert "终点" in await page.locator("#mapMeasureResult").inner_text()
+        await page.locator("#mapStage canvas").focus()
+        await page.keyboard.press("Escape")
         await page.locator("#mapReset").click()
 
         await page.locator("#mapToolsMenu summary").click()
@@ -99,18 +116,16 @@ async def main():
         assert await page.locator("#mapStatus").is_hidden()
         await page.screenshot(path=str(OUTPUT / "desktop-huafeng.png"), full_page=True)
 
-        for name, feature_id in (
-            ("办公大楼（主体楼块）", "hf-bldg-0080"),
-            ("桃园餐厅", "hf-bldg-0054"),
-            ("致远楼", "hf-bldg-0107"),
+        for name, position in (
+            ("办公大楼（主体楼块）", "E 530 m · N 150 m"),
+            ("桃园餐厅", "E 808 m · N 733 m"),
+            ("致远楼", "E 265 m · N -299 m"),
         ):
             await page.locator("#mapSearch").fill(name)
             await page.locator("#mapSearch").press("ArrowDown")
             await page.locator("#mapSearch").press("Enter")
             assert await page.locator("#mapDetailName").inner_text() == name
-            assert await page.locator("#mapDetailId").inner_text() == feature_id
-            assert await page.locator("#mapDetailReview").inner_text() == "公开地图核对"
-            assert "建筑轮廓与高度沿用 OSM 模型" in await page.locator("#mapDetailNote").inner_text()
+            assert await page.locator("#mapDetailPosition").inner_text() == position
             await page.locator("#mapCloseDetail").click()
 
         for width in (390, 320):
@@ -124,7 +139,16 @@ async def main():
             await page.locator("#mapGuideToggle").click()
             assert await page.locator("#mapGuideClose").is_visible()
             await page.locator("#mapGuideClose").click()
+            await page.locator("#mapSearch").fill("朝阳门")
+            await page.locator("#mapSearch").press("ArrowDown")
+            await page.locator("#mapSearch").press("Enter")
+            assert await page.locator("#mapDetailHeightRow").is_hidden()
+            assert await detail.evaluate("el => el.scrollWidth === el.clientWidth && el.getBoundingClientRect().right <= innerWidth")
+            await page.locator("#mapDetailFocus").click(trial=True)
+            await page.locator("#mapDetailMeasure").click(trial=True)
             await page.screenshot(path=str(OUTPUT / f"mobile-{width}.png"), full_page=True)
+            await page.locator("#mapCloseDetail").click()
+            assert await detail.is_hidden()
 
         assert not errors, errors
         failure_page = await browser.new_page()

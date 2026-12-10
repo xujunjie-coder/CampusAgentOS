@@ -75,7 +75,6 @@
             subtitle: "三维地图",
             basePath: "/static/maps/xingshu-campus/",
             glb: "xingshu-campus.glb",
-            auditFiles: ["buildings-01-14.json", "buildings-15-28.json", "buildings-29-42.json"],
             overviewLandmarks: new Set([
                 "教学楼", "图书馆"
             ]),
@@ -89,7 +88,6 @@
             subtitle: "三维地图（一期 + 二期）",
             basePath: "/static/maps/huafeng-campus/",
             glb: "huafeng-campus.glb",
-            auditFiles: ["buildings-review.json"],
             overviewLandmarks: new Set([
                 "朝阳楼", "图书馆", "迎曦湖"
             ]),
@@ -105,7 +103,7 @@
     var activeCategory = "all";
     var loadToken = 0;
 
-    var labels = new Map(), reviews = new Map(), featureById = new Map(), selectedId = "", panGesture = false;
+    var labels = new Map(), featureById = new Map(), selectedId = "", panGesture = false;
     var renderer, observer, model, manifest, scene, camera, perspective, overhead, gateData, light;
     var roots = new Map(), bounds = new Map(), outlines = new Map(), buildingMeshesById = new Map();
     var pickables = [], markerGroups = [], pointers = new Map();
@@ -328,7 +326,6 @@
         var isGate = feature.kind === "gate";
         var isPlace = feature.kind === "place";
         var isPointMarker = isGate || isPlace;
-        var hasPublicMapName = feature.nameSource && feature.nameSource.type === "public-map";
         var cat = featureCategory(feature);
         var box = bounds.get(id);
         var position = isPointMarker ? [root.position.x, -root.position.z] : feature.centerLocalEN;
@@ -345,27 +342,10 @@
             catBadge.className = "map-cat-badge cat-" + cat;
             catBadge.textContent = (CATEGORY_LABELS[cat] || "建筑") + (feature.campusZone ? " · " + feature.campusZone : "");
         }
-        document.getElementById("mapDetailId").textContent = id;
-        document.getElementById("mapDetailReview").textContent = isGate ? "位置示意" : isPlace ? "OSM 景观定位"
-            : hasPublicMapName ? "公开地图核对" : feature.nameSource ? "用户校正名称" : "信息待核验";
         document.getElementById("mapDetailPosition").textContent = "E " + Math.round(position[0]) + " m · N " + Math.round(position[1]) + " m";
         document.getElementById("mapDetailHeightRow").hidden = isPointMarker;
         var hMeters = Math.round(box.max.y - box.min.y);
         document.getElementById("mapDetailHeight").textContent = feature.levels ? (hMeters + " m · 约 " + feature.levels + " 层") : (hMeters + " m");
-        var review = reviews.get(id);
-        var conflict = review && review.modelName && review.modelName !== feature.name;
-        var extraIssue = review && Array.isArray(review.issues) && review.issues.find(function (msg) {
-            return msg.indexOf("OSM 中有") === 0 || msg.indexOf("未填写楼名") !== -1;
-        });
-        document.getElementById("mapDetailNote").textContent = isPointMarker ? feature.note : hasPublicMapName
-            ? ((review && review.issues && review.issues[0]) || "名称依据公开地图或校园平面图核对。建筑轮廓与高度沿用 OSM 模型。")
-            : feature.nameSource
-            ? "名称依据用户提供的校园截图校正。" + (feature.parentId ? "分栋位置按截图示意，当前模型仍为连体轮廓；" : "") + "建筑轮廓与高度沿用 OSM 模型，尚非实测。"
-            : conflict
-            ? "清单与模型内部名称（" + review.modelName + "）有差异，需现场校对。位置与高度均取自模型。"
-            : extraIssue
-            ? extraIssue + " 坐标为模型原点的东向、北向偏移，高度为估算值。"
-            : "坐标为模型原点的东向、北向偏移，高度为楼块几何高度。实景与楼层待核验。";
         highlight(id, true);
         applyBuildingMaterials();
         syncGuideSelection();
@@ -934,7 +914,6 @@
         buildingMeshesById.clear();
         pickables = [];
         labels.clear();
-        reviews.clear();
         featureById.clear();
         labelLayer.replaceChildren();
         linesLayer.replaceChildren();
@@ -981,15 +960,6 @@
             var gatesResponse = await fetch(config.basePath + "landmarks.json");
             if (!gatesResponse.ok) throw new Error("Missing gate landmarks");
             var nextGates = await gatesResponse.json();
-            var nextReviews = new Map();
-            await Promise.all((config.auditFiles || []).map(async function (file) {
-                try {
-                    var auditResponse = await fetch(config.basePath + file);
-                    if (!auditResponse.ok) return;
-                    var audit = await auditResponse.json();
-                    (audit.features || []).forEach(function (entry) { nextReviews.set(entry.id, entry); });
-                } catch (error) { /* The baseline model remains usable if optional review notes are unavailable. */ }
-            }));
             var gltf = await new Promise(function (resolve, reject) {
                 new THREE.GLTFLoader().load(config.basePath + config.glb, resolve, undefined, reject);
             });
@@ -999,7 +969,6 @@
             }
             manifest = nextManifest;
             gateData = nextGates;
-            nextReviews.forEach(function (entry, id) { reviews.set(id, entry); });
             model = gltf.scene;
             scene.add(model);
             model.traverse(function (node) {

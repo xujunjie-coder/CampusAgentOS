@@ -87,10 +87,7 @@
                     <span id="mapDetailIconWrap" class="map-detail-icon"><i id="mapDetailIcon" class="fas fa-building" aria-hidden="true"></i></span>
                     <div>
                         <strong id="mapDetailName"></strong>
-                        <div class="map-detail-tags">
-                            <span id="mapDetailCategory" class="map-cat-badge"></span>
-                            <span id="mapDetailReview" class="map-review-chip"></span>
-                        </div>
+                        <span id="mapDetailCategory" class="map-cat-badge"></span>
                     </div>
                     <button id="mapCloseDetail" type="button" aria-label="关闭建筑详情">×</button>
                 </div>
@@ -98,13 +95,9 @@
                     <div><dt>模型位置</dt><dd id="mapDetailPosition"></dd></div>
                     <div id="mapDetailHeightRow"><dt>模型高度</dt><dd id="mapDetailHeight"></dd></div>
                 </dl>
-                <p id="mapDetailNote"></p>
                 <div class="map-detail-actions">
-                    <div class="map-detail-btn-group">
-                        <button id="mapDetailFocus" type="button"><i class="fas fa-crosshairs" aria-hidden="true"></i> 靠近查看</button>
-                        <button id="mapDetailMeasure" type="button" class="is-secondary"><i class="fas fa-ruler" aria-hidden="true"></i> 从此测距</button>
-                    </div>
-                    <span id="mapDetailId"></span>
+                    <button id="mapDetailFocus" type="button">靠近查看</button>
+                    <button id="mapDetailMeasure" type="button" class="is-secondary">从此测距</button>
                 </div>
             </aside>
             <aside id="mapMeasurePanel" class="map-measure-panel" aria-label="模型内直线测距" hidden>
