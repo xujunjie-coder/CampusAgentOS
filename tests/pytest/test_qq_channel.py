@@ -1,5 +1,5 @@
 """QQ collection correctness/coverage and authenticated job/review API contract."""
-from unittest.mock import patch, AsyncMock
+from unittest.mock import patch, AsyncMock, MagicMock, call
 import asyncio
 
 import pytest
@@ -208,9 +208,10 @@ def native_html(channel='CWNUpindao', scope='global-in-guild-result'):
 def test_native_search_never_opens_post_or_reads_comments():
     class Native:
         def __init__(self): self.searching=False;self.searches=[]
-        def open(self,url,selector):
-            assert '/post/' not in url
-        def html(self):return native_html() if self.searching else '<h1>目标频道</h1>'
+        def prepare_channel(self,channel):return {channel}
+        def html(self):
+            assert self.searching
+            return native_html()
         def search(self,channel,keyword):self.searching=True;self.searches.append(keyword)
         def scroll_search(self):return {'before':0,'after':0}
     c=Native();snapshots=[]
@@ -221,6 +222,59 @@ def test_native_search_never_opens_post_or_reads_comments():
     assert all(r['kind']=='post' for r in snapshots)
     assert all(r['metadata']['is_excerpt'] for r in snapshots)
     assert snapshots[-1]['matched']==['热水','食堂']
+
+
+def test_parse_public_post_detail_reads_scoped_body_and_comments():
+    post = {'id': 'B_one', 'url': 'https://pd.qq.com/g/CWNUpindao/post/B_one'}
+    html = '''<link rel="canonical" href="https://pd.qq.com/g/CWNUpindao/post/B_one">
+      <aside><p class="feed-detail-text">其他帖子</p></aside>
+      <main class="post-page">
+        <header class="user-header-detail"><div class="user-info__name">发帖人</div></header>
+        <div class="feed-content-detail__body">
+          <p class="feed-detail-text">帖子正文</p><img src="https://example.com/post.jpg">
+        </div>
+        <section class="comment-section">
+          <h3 class="post-section-block__title">评论 2</h3>
+          <div class="comment-container">
+            <article id="c_one"><div class="comment-richcontent">一级评论</div></article>
+            <article id="r_one"><div class="comment-richcontent">回复</div></article>
+          </div>
+        </section>
+      </main>'''
+    result = svc.parse_post(html, post)
+    body, comment, reply = result['records']
+    assert body['content'] == '帖子正文' and body['author'] == '发帖人'
+    assert body['metadata']['images'] == ['https://example.com/post.jpg']
+    assert result['expected_comments'] == 2
+    assert comment['content'] == '一级评论' and reply['parent_id'] == comment['id']
+    with pytest.raises(svc.ChannelError):
+        svc.parse_post(html.replace('/post/B_one', '/post/B_other'), post)
+
+
+def test_browser_search_enters_joined_channel_and_submits_scoped_search():
+    collector = svc.BrowserCollector()
+    collector.page = page = MagicMock(url='https://pd.qq.com/')
+    public = '''<meta property="og:title" content="稀饭频道丨西华师范大学 - 腾讯频道">
+    <div class="tab-bar__item">热门</div>
+    <script id="__NUXT_DATA__">[{"guildNum":1,"guildId":2},"CWNUpindao","12345"]</script>'''
+    with patch.object(collector, 'open') as open_page, \
+         patch.object(collector, 'html', side_effect=[public, native_html(), native_html()]), \
+         patch.object(collector, 'wait_search_ready'):
+        assert collector.prepare_channel('CWNUpindao') == {'CWNUpindao', '12345'}
+        collector.search('CWNUpindao', '食堂')
+
+    assert open_page.call_args_list == [
+        call('https://pd.qq.com/g/CWNUpindao', '.tab-bar__item'),
+        call('https://pd.qq.com/', '.app-aside .app-login:visible'),
+    ]
+    page.locator.return_value.filter.return_value.click.assert_called()
+    page.locator.return_value.fill.assert_called_once_with('食堂')
+    page.locator.return_value.press.assert_called_once_with('Enter')
+    enter_url, search_url = (entry.args[0] for entry in page.wait_for_url.call_args_list)
+    assert enter_url.match('https://pd.qq.com/g/CWNUpindao')
+    assert not enter_url.match('https://pd.qq.com/g/CWNUpindao-other')
+    assert search_url('https://pd.qq.com/g/search?keyword=%E9%A3%9F%E5%A0%82&guildNum=CWNUpindao')
+    assert not search_url('https://pd.qq.com/g/search?keyword=%E9%A3%9F%E5%A0%82')
 
 
 def test_native_search_rejects_global_fallback_and_other_channels():

@@ -14,7 +14,7 @@ import re
 import threading
 import time
 import unicodedata
-from urllib.parse import urlsplit, urlencode
+from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -140,19 +140,27 @@ def _text(node, selectors):
     return ''
 
 
+def _post_detail_selector(post_id):
+    return '#feed-content-' + post_id + ', .post-page .feed-content-detail__body'
+
+
 def parse_post(html, post):
     """Parse only content-bound DOM nodes, never the underlying feed/sidebar."""
     soup = BeautifulSoup(html, 'html.parser')
     content = soup.find(id='feed-content-' + post['id'])
-    if content is None:
-        raise ChannelError('帖子正文结构未识别，可能需要登录、页面已删除或网页结构变化')
-    # Detail root includes author; the actual content node also contains comments.
-    root = content
-    for ancestor in content.parents:
-        if ancestor.select_one('.user-info__name-text'):
-            root = ancestor
-            break
-    comments = content.find(id='comment-container-' + post['id'])
+    if content is not None:
+        root = next((ancestor for ancestor in content.parents
+                     if ancestor.select_one('.user-info__name-text')), content)
+        comments = content.find(id='comment-container-' + post['id'])
+    else:
+        root = soup.select_one('.post-page')
+        canonical = soup.select_one('link[rel="canonical"][href]')
+        path = urlsplit(canonical['href']).path if canonical else ''
+        content = root.select_one('.feed-content-detail__body') if root else None
+        if content is None or not path.rstrip('/').endswith('/post/' + post['id']):
+            raise ChannelError('当前页未识别到该帖正文，可能需要登录、帖子已失效或页面结构变化')
+        comments = root.select_one('.comment-section')
+
     def is_post_node(node):
         return comments is None or not any(parent is comments for parent in node.parents)
     body = '\n'.join(x.get_text('', strip=True) for x in content.select('.feed-detail-text')
@@ -182,11 +190,11 @@ def parse_post(html, post):
             images.append(source)
     stamp = re.search(r'\b20\d{2}-\d{2}-\d{2}\b', _text(content, ['.feed-info__detail__time']))
     records = [{'id': post['id'], 'kind': 'post', 'post_id': post['id'], 'url': post['url'],
-                'content': body, 'author': _text(root, ['.user-info__name-text']),
+                'content': body, 'author': _text(root, ['.user-info__name-text', '.user-header-detail .user-info__name']),
                 'time': stamp.group(0) if stamp else '', 'context': '', 'metadata': {'images': images}}]
     expected = None
     if comments:
-        count = re.search(r'评论\s*(\d+)', _text(comments, ['.comment-bar__comment-count']))
+        count = re.search(r'评论\s*(\d+)', _text(comments, ['.comment-bar__comment-count', '.post-section-block__title']))
         expected = int(count.group(1)) if count else None
         seen, parent_id, parent_content = set(), '', ''
         for node in comments.find_all(id=re.compile(r'^[cr]_[A-Za-z0-9_-]+$')):
@@ -212,7 +220,7 @@ def parse_post(html, post):
             records.append({'id': record_id, 'kind': 'reply' if reply else 'comment',
                             'post_id': post['id'], 'parent_id': parent_id if reply else '', 'url': post['url'],
                             'content': message, 'author': _text(node, ['.comment-list-item__info__title-name']),
-                            'time': _text(node, ['.comment-list-item__info__title-time']),
+                            'time': _text(node, ['.comment-list-item__info__title-time', '.time']),
                             'context': context})
     return {'records': records, 'expected_comments': expected, 'images': len(images)}
 
@@ -288,9 +296,20 @@ class BrowserCollector:
         return self.page.content()
 
     def scroll(self, comments=False):
+        if comments:
+            section = self.page.locator('.post-page .comment-section')
+            sentinel = section.locator('.comment-load-sentinel').first
+            ready = section.locator('.comment-container, .has-no-more-comment').first
+            if sentinel.count() and not ready.count():
+                from playwright.sync_api import TimeoutError as PlaywrightTimeout
+                try:
+                    sentinel.scroll_into_view_if_needed(timeout=5000)
+                    ready.wait_for(state='attached', timeout=8000)
+                except PlaywrightTimeout:
+                    pass  # Leave partial results visible when Tencent does not load a comment list.
         # Scroll the actual nearest overflow ancestor, not the document behind a modal.
         before = self.page.evaluate('''(comments) => {
-            const seed = comments ? document.querySelector('[id^="comment-container-"]')
+            const seed = comments ? document.querySelector('[id^="comment-container-"], .post-page .comment-section')
                 : document.querySelector('.game-guild-main__waterfalls');
             let node = seed;
             while (node && !(node.scrollHeight > node.clientHeight + 30 &&
@@ -305,7 +324,14 @@ class BrowserCollector:
         return before
 
     def expand_reply(self):
-        controls = self.page.get_by_text(re.compile(r'^展开\s*\d+\s*条回复$')).all()
+        expand_label = re.compile(r'^展开\s*\d+\s*条回复$')
+        public_controls = self.page.locator('.post-page .comment-section .content-fold__block-text:visible').filter(has_text=expand_label)
+        folded_count = public_controls.count()
+        if folded_count:
+            public_controls.first.click(timeout=4000)
+            self.page.wait_for_timeout(700)
+            return public_controls.count() < folded_count
+        controls = self.page.get_by_text(expand_label).all()
         for control in controls:
             # Only expand within the current viewport; auto-scrolling to an old
             # control would repeatedly jump back to the start of a long thread.
@@ -316,9 +342,53 @@ class BrowserCollector:
                 return True
         return False
 
+    def prepare_channel(self, channel):
+        # A direct visit now opens Tencent's public share page. Read its identity,
+        # then enter the signed-in desktop workspace through its own navigation.
+        self.open('https://pd.qq.com/g/' + channel, '.tab-bar__item')
+        html = self.html()
+        title = BeautifulSoup(html, 'html.parser').select_one('meta[property="og:title"]')
+        self.channel_name = (title.get('content', '') if title else '').removesuffix(' - 腾讯频道').strip()
+        if not self.channel_name:
+            raise ChannelError('腾讯频道分享页未提供频道名称，无法确认检索范围')
+        self.channel_aliases = channel_identity(html, channel)
+        self.open('https://pd.qq.com/', '.app-aside .app-login:visible')
+        return self.channel_aliases
+
+    def joined_channel(self):
+        name = re.compile(r'^\s*' + re.escape(self.channel_name) + r'\s*$')
+        return self.page.locator('.my-guild-list .my-guild-item:visible').filter(has_text=name)
+
+    def enter_channel(self):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+        channel_path = r'/g/(?:' + '|'.join(map(re.escape, self.channel_aliases)) + r')/?'
+        channel_url = re.compile(r'^https://pd\.qq\.com' + channel_path + r'(?:[?#]|$)')
+        scope = re.compile(r'^\s*在\s*' + re.escape(self.channel_name) + r'\s*搜索\s*$')
+        try:
+            if not channel_url.match(self.page.url):
+                self.joined_channel().click(timeout=10000)
+                self.page.wait_for_url(channel_url, timeout=10000)
+            self.page.locator('.search-guild:visible').filter(has_text=scope).wait_for(timeout=10000)
+        except PlaywrightTimeout as exc:
+            raise ChannelError('未能从腾讯“我的频道”进入目标频道，请连接腾讯频道并确认当前 QQ 账号已加入该频道') from exc
+
     def search(self, channel, keyword):
-        """Tencent's actual channel-search route, not channel-feed traversal."""
-        self.open('https://pd.qq.com/g/search?' + urlencode({'guildNum':channel,'keyword':keyword}), '.main-title')
+        """Submit the search from the signed-in channel so Tencent retains scope."""
+        self.enter_channel()
+        self.page.locator('.search-main:visible').click()
+        field = self.page.locator('.search-wrapper input:visible')
+        field.fill(keyword)
+        field.press('Enter')
+
+        def requested_search(url):
+            current = urlsplit(url)
+            query = parse_qs(current.query)
+            return (current.scheme == 'https' and current.netloc == 'pd.qq.com' and
+                    current.path == '/g/search' and query.get('guildNum') == [channel] and
+                    query.get('keyword') == [keyword])
+
+        self.page.wait_for_url(requested_search, timeout=20000)
         self.wait_search_ready()
         assert_channel_search(self.html())
         # Select only posts, never members or chat records.
@@ -332,7 +402,9 @@ class BrowserCollector:
         assert_channel_search(self.html())
 
     def hot(self, channel):
-        self.open('https://pd.qq.com/g/'+channel,'.tab-bar__item')
+        self.prepare_channel(channel)
+        self.enter_channel()
+        self.page.locator('.tab-bar__item').first.wait_for(state='attached', timeout=20000)
         tab = self.page.locator('.tab-bar__item').filter(has_text=re.compile(r'^热门$'))
         if not tab.count():
             raise ChannelError('频道未显示热门页入口，不能将普通动态冒充热门结果')
@@ -479,8 +551,7 @@ def collect_channel(options, collector, check, emit):
                 'scanned_comments':0,'matched':0,'warnings':[],
                 'sort':'公开互动数（赞+评+转）降序，热度相同按腾讯显示时间从新到旧'}
     check()
-    collector.open('https://pd.qq.com/g/'+options['channel'],'h1')
-    aliases = channel_identity(collector.html(), options['channel'])
+    aliases = collector.prepare_channel(options['channel'])
     found = {}
     for keyword in options['keywords']:
         check()
@@ -558,7 +629,7 @@ def scan_channel_legacy(options, collector, check, emit):
     for post in list(found.values())[:options['max_posts']]:
         check()
         try:
-            collector.open(post['url'], '#feed-content-' + post['id'])
+            collector.open(post['url'], _post_detail_selector(post['id']))
             parsed = parse_post(collector.html(), post)
             allowed = in_date_range(parsed['records'][0]['time'], options)
             if allowed is not True:
@@ -691,20 +762,20 @@ def connect_channel(channel):
 def _connection_worker(channel):
     try:
         with BrowserCollector(persistent=True,headless=False) as c:
-            c.open('https://pd.qq.com/g/'+channel,'h1')
-            login = c.page.get_by_role('button',name='登录',exact=True)
-            if login.count():
-                login.first.click()
+            c.prepare_channel(channel)
+            login = c.page.locator('.app-aside .app-login:visible').get_by_text('登录',exact=True)
+            if login.is_visible():
+                login.click()
             deadline = time.monotonic()+300
             while time.monotonic()<deadline:
                 if c.page.is_closed():
                     raise ChannelError('连接窗口已关闭；如已完成登录，可直接尝试检索')
                 c.page.wait_for_timeout(1000)
                 # User completes QQ authentication and any join/verification actions.
-                if c.page.get_by_role('button',name='登录',exact=True).count():
+                if login.is_visible():
                     continue
-                if c.page.get_by_text('加入频道',exact=True).count():
-                    _connection.update(status='connecting',message='已登录，请在腾讯窗口中确认已加入目标频道；系统不会替你加入。')
+                if not c.joined_channel().count():
+                    _connection.update(status='connecting',message='请确认当前 QQ 账号已加入目标频道，且频道显示在“我的频道”中。')
                     continue
                 c.search(channel,'校园')
                 _connection.update(status='connected',message='已连接腾讯频道；可以开始本频道快速检索。')
@@ -721,8 +792,10 @@ def start_comments(run_id, item_id):
     if not item or item['kind'] != 'post':
         raise ChannelError('只能从一条帖子进入评论审核')
     job = repository.comment_job(item_id)
+    progress = job.get('progress', {}) if job else {}
+    needs_retry = progress.get('scanned_comments') == 0 and progress.get('expected_comments') != 0
     if job and (job['status'] in ('queued','running') or
-                (job['status'] == 'finished' and 'images' in json.loads(item.get('metadata') or '{}'))):
+                (job['status'] == 'finished' and not needs_retry and 'images' in json.loads(item.get('metadata') or '{}'))):
         return job
     if not _slot.acquire(blocking=False):
         raise ChannelError('另一个检索、评论读取或连接任务运行中，请稍后再打开审核')
@@ -744,7 +817,7 @@ def _comments_worker(run_id,item_id):
         post = {'id':item['post_id'],'url':item['url']}
         repository.update_comment_job(item_id,'running','正在打开当前帖子',progress)
         with BrowserCollector() as c:
-            c.open(post['url'],'#feed-content-'+post['id'])
+            c.open(post['url'], _post_detail_selector(post['id']))
             parsed = parse_post(c.html(),post)
             all_rows, stagnant, post_images = {}, 0, []
             def save(parsed):
