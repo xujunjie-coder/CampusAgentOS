@@ -1,5 +1,6 @@
 """Hot snapshots, scoped analysis, verified topics and noon delivery scheduling."""
 import asyncio
+from datetime import datetime, timedelta, timezone
 import json
 from unittest.mock import AsyncMock,patch
 
@@ -32,10 +33,37 @@ def test_hot_scope_and_parameters():
 
 def test_noon_uses_shanghai_timezone_independent_of_host():
     from apscheduler.triggers.cron import CronTrigger
-    from datetime import datetime,timezone
     trigger=CronTrigger.from_crontab('0 12 * * *',timezone=scheduler.SCHEDULE_TIMEZONE)
     stamp=trigger.get_next_fire_time(None,datetime(2026,11,24,0,0,tzinfo=timezone.utc))
     assert stamp.isoformat()=='2026-11-24T12:00:00+08:00'
+
+
+def test_cron_runs_after_short_misfire_and_skips_stale_runs(monkeypatch):
+    from apscheduler.events import EVENT_JOB_EXECUTED, EVENT_JOB_MISSED
+    from apscheduler.executors.base import run_job
+    from apscheduler.schedulers.background import BackgroundScheduler
+
+    task = dict(id=3804, name='频道日报', schedule_type='cron', cron_expr='0 12 * * *')
+    engine = BackgroundScheduler(timezone=scheduler.SCHEDULE_TIMEZONE)
+    start = engine.start
+    monkeypatch.setattr(engine, 'start', lambda: start(paused=True))
+    monkeypatch.setattr(scheduler, '_scheduler', None)
+    with patch('apscheduler.schedulers.background.BackgroundScheduler', return_value=engine), \
+         patch.object(Tasks, 'get_all', return_value=[task]), \
+         patch.object(Tasks, 'set_next_run'), \
+         patch.object(scheduler, 'execute_task') as execute:
+        try:
+            scheduler._start_apscheduler()
+            job = engine.get_job('task_3804')
+            assert job.coalesce and job.max_instances == 1
+            now = datetime.now(timezone.utc)
+            delayed = now - timedelta(minutes=31, seconds=53)
+            stale = now - timedelta(minutes=61)
+            assert run_job(job, 'default', [delayed], __name__)[0].code == EVENT_JOB_EXECUTED
+            assert run_job(job, 'default', [stale], __name__)[0].code == EVENT_JOB_MISSED
+            execute.assert_called_once_with(3804, 'schedule')
+        finally:
+            engine.shutdown(wait=False)
 
 
 def test_keyword_fallback_does_not_repeat_personal_details():

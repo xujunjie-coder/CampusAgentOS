@@ -37,6 +37,7 @@ _started = False
 _fallback_handles = {}       # task_id -> IOLoop timeout handle（降级引擎用）
 _FALLBACK_TICK = 30          # 降级引擎轮询粒度（秒）：到点即触发到期任务
 SCHEDULE_TIMEZONE = 'Asia/Shanghai'
+CRON_MISFIRE_GRACE_SECONDS = 60 * 60
 
 
 def _try_import_apscheduler():
@@ -272,9 +273,13 @@ def _start_apscheduler() -> None:
                 continue
         else:
             trigger = IntervalTrigger(seconds=int(task["interval_seconds"] or 3600))
-        _scheduler.add_job(lambda tid=task["id"]: execute_task(tid, "schedule"),
-                           trigger, id="task_%s" % task["id"], replace_existing=True,
-                           max_instances=1, coalesce=True)
+        job_options = {}
+        if isinstance(trigger, CronTrigger):
+            # After a brief suspension, run the latest due cron job once.
+            job_options['misfire_grace_time'] = CRON_MISFIRE_GRACE_SECONDS
+        _scheduler.add_job(execute_task, trigger, args=(task['id'], 'schedule'),
+                           id='task_%s' % task['id'], name=task['name'], replace_existing=True,
+                           max_instances=1, coalesce=True, **job_options)
     _scheduler.start()
     for job in _scheduler.get_jobs():
         ScheduledTaskRepository.set_next_run(int(job.id.removeprefix('task_')),now_str(job.next_run_time))
