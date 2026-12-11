@@ -26,6 +26,8 @@ async def main():
     histories, requests = {}, []
     pending, release = asyncio.Event(), asyncio.Event()
     summary = "已核对资料的适用年份与来源。\n<script>sample</script>"
+    long_prompt = "请帮我梳理奖学金申请需要核实的信息。"
+    final_line = "请以当年的正式通知为准。"
 
     async def route(request_route):
         nonlocal selected
@@ -66,11 +68,12 @@ async def main():
             if text == "异常":
                 events.append(("error", {"message": "模型暂不可用"}))
             else:
-                events.extend([("delta", "请以当年的正式通知为准。"), ("done", {})])
+                answer = "申请条件以学校发布的通知为准。\n\n" * 30 + final_line if text == long_prompt else final_line
+                events.extend([("delta", answer), ("done", {})])
                 if not data.get("temporary"):
                     histories.setdefault(data["session_id"], []).extend([
                         {"role": "user", "content": text},
-                        {"role": "assistant", "content": "请以当年的正式通知为准。", "thinking_requested": thinking,
+                        {"role": "assistant", "content": answer, "thinking_requested": thinking,
                          "reasoning_content": shown_summary if thinking and text not in ("无思考", "不支持") else "", "employee_name": "校园助手"},
                     ])
             body = "".join(f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n" for event, payload in events)
@@ -96,6 +99,7 @@ async def main():
         card_titles = page.locator(".chat-welcome-head")
         await expect(composer).to_have_attribute("placeholder", "向「西华师大小助手」发送消息…")
         await expect(card_titles).to_have_text(campus_cards)
+        await expect(page.locator("#chatScroll")).to_have_css("mask-image", "none")
         await composer.fill("周末出行草稿")
         await page.locator("#chatAsstBtn").click()
         await page.locator('[data-asst-id="2"]').click()
@@ -184,7 +188,23 @@ async def main():
         await page.set_viewport_size({"width": 1365, "height": 900})
         await page.locator("#exitTemporaryBtn").click()
         await button.click()
-        await send("请帮我梳理奖学金申请需要核实的信息。")
+        await send(long_prompt)
+        last_line = page.locator(".chat-content p").last
+        await expect(last_line).to_have_text(final_line)
+        scroll = page.locator("#chatScroll")
+        await expect(scroll).to_have_css(
+            "mask-image", "linear-gradient(rgb(0, 0, 0) calc(100% - 46px), rgba(0, 0, 0, 0) calc(100% - 14px))"
+        )
+        await expect(page.locator("#composerInner")).to_have_css("mask-image", "none")
+        for width, height in ((1365, 900), (390, 844)):
+            await page.set_viewport_size({"width": width, "height": height})
+            await scroll.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+            assert await scroll.evaluate("el => el.scrollTop > 0")
+            line = await last_line.bounding_box()
+            glass = await page.locator("#composerInner").bounding_box()
+            assert line["y"] + line["height"] <= glass["y"] - 32, (width, line, glass)
+        await page.set_viewport_size({"width": 1365, "height": 900})
+        await scroll.evaluate("el => { el.scrollTop = el.scrollHeight; }")
         await page.locator("#chatInput").focus()
         await page.screenshot(path=str(OUTPUT / "desktop.png"), full_page=True, animations="disabled")
         assert not errors, errors
