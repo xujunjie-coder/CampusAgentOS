@@ -6,7 +6,7 @@
 {% block content %}
 <div class="chat-app" id="chatApp" data-username="{{ username }}" data-role="{{ role or 'user' }}">
     <!-- 左侧：品牌 + 智能体人设 + 快捷门户 + 历史会话 + 用户信息 -->
-    <aside class="chat-side">
+    <aside class="chat-side" id="chatSidebar">
         <div class="chat-side-brand">
             <span class="chat-brand-crest" aria-hidden="true">
                 <i class="fas fa-university"></i>
@@ -83,13 +83,19 @@
         </div>
         <div class="chat-side-resizer" id="chatSideResizer" role="separator" aria-label="调整侧栏宽度"
              aria-orientation="vertical" aria-valuemin="220" aria-valuemax="380" aria-valuenow="250"
-             tabindex="0" title="拖动调整侧栏宽度"></div>
+             aria-controls="chatSidebar" tabindex="0" title="拖动调整宽度，向左拖窄可收起侧栏"></div>
     </aside>
 
     <!-- 右侧：对话主区 -->
     <main class="chat-main">
         <header class="chat-header">
-            <span class="chat-header-title" id="chatHeaderTitle"><i class="fas fa-graduation-cap"></i> 智慧校园对话大厅</span>
+            <div class="chat-header-heading">
+                <button type="button" class="chat-side-expand" id="chatSideExpand" aria-controls="chatSidebar"
+                        aria-expanded="true" aria-label="展开侧栏" title="展开侧栏">
+                    <i class="fas fa-columns" aria-hidden="true"></i>
+                </button>
+                <span class="chat-header-title" id="chatHeaderTitle"><i class="fas fa-graduation-cap"></i> 智慧校园对话大厅</span>
+            </div>
             <span class="chat-header-tip" id="chatHeaderTip">勤奋 · 求实 · 敬业 · 创新</span>
             <button type="button" class="chat-temporary-exit" id="exitTemporaryBtn" hidden>退出临时对话</button>
             <!-- 成员 D（任务2）：导出当前会话为 PDF（后端 reportlab 真 PDF 附件下载） -->
@@ -103,6 +109,16 @@
         </div>
 
         <div class="chat-composer">
+            <svg class="chat-composer-optics" width="0" height="0" aria-hidden="true">
+                <filter id="chatComposerRefraction" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                    <feImage id="chatComposerLensMap" width="100%" height="100%" preserveAspectRatio="none" result="lensMap"/>
+                    <feDisplacementMap in="SourceGraphic" in2="lensMap" scale="52" xChannelSelector="R" yChannelSelector="G"/>
+                </filter>
+                <filter id="chatAssistantRefraction" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                    <feImage id="chatAssistantLensMap" width="100%" height="100%" preserveAspectRatio="none" result="lensMap"/>
+                    <feDisplacementMap in="SourceGraphic" in2="lensMap" scale="44" xChannelSelector="R" yChannelSelector="G"/>
+                </filter>
+            </svg>
             <!-- 任务10：输入区数字助理选择器（仅登录用户可选，面板向上弹出） -->
             <div class="chat-composer-inner" id="composerInner">
                 <div class="chat-composer-tools">
@@ -111,10 +127,10 @@
                             aria-haspopup="listbox" aria-expanded="false" title="选择本次对话的数字助理">
                         <i class="fas fa-robot chat-asst-icon" id="chatAsstIcon"></i>
                         <span class="chat-asst-name" id="chatAsstName">数字助理</span>
-                        <i class="fas fa-chevron-up chat-asst-caret"></i>
+                        <i class="fas fa-chevron-up chat-asst-caret" aria-hidden="true"></i>
                     </button>
                     <span class="chat-asst-tip" id="chatAsstTip" hidden></span>
-                    <div class="chat-asst-panel" id="chatAsstPanel" hidden role="listbox">
+                    <div class="chat-asst-panel" id="chatAsstPanel" hidden inert role="listbox">
                         <div class="chat-asst-panel-head">
                             <span>选择数字助理</span>
                         </div>
@@ -123,7 +139,7 @@
                 </div>
 
                 <button type="button" id="deepThinkingBtn" class="chat-thinking-btn" aria-pressed="false" title="开启后请求模型思考，并展示模型返回的思考内容">
-                    <i class="far fa-lightbulb" aria-hidden="true"></i><span>深度思考</span><i class="fas fa-check chat-thinking-check" aria-hidden="true"></i>
+                    <i class="far fa-lightbulb chat-thinking-bulb" aria-hidden="true"></i><span>深度思考</span>
                 </button>
                 </div>
 
@@ -205,6 +221,7 @@
 {% block scripts %}
 <script src="{{ static_url('js/music-player.js') }}"></script>
 <script src="{{ static_url('js/chat.js') }}"></script>
+<script src="{{ static_url('js/chat-composer-glass.js') }}"></script>
 <script src="{{ static_url('js/face-capture.js') }}"></script>
 <script src="{{ static_url('js/face.js') }}"></script>
 {% end %}

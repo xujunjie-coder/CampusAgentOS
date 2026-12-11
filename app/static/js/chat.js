@@ -850,17 +850,46 @@
         }).join("");
     }
 
-    function openAsstPanel() {
-        renderAssistantPanel();
-        asst.panel.hidden = false;
-        asst.btn.classList.add("is-open");
-        asst.btn.setAttribute("aria-expanded", "true");
+    function playAsstPanelMotion(open) {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !window.KeyframeEffect || !window.Animation) {
+            if (asst.motion) asst.motion.cancel();
+            asst.motion = null;
+            asst.panel.hidden = !open;
+            return;
+        }
+
+        if (!asst.motion) {
+            var easing = getComputedStyle(asst.panel).getPropertyValue("--ease-out").trim();
+            // Animate only the transform so the panel keeps refracting its backdrop.
+            var effect = new KeyframeEffect(asst.panel, [
+                { transform: "scale(0.96) translateY(5px)" },
+                { transform: "none" },
+            ], { duration: 180, easing: easing || "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" });
+            var motion = new Animation(effect, document.timeline);
+            motion.onfinish = function (event) {
+                if (event.currentTime !== 0 || asst.motion !== motion || !asst.panel.hasAttribute("inert")) return;
+                asst.panel.hidden = true;
+                motion.cancel();
+                asst.motion = null;
+            };
+            asst.motion = motion;
+        }
+        asst.motion.updatePlaybackRate(open ? 1 : -1);
+        asst.motion.play();
     }
 
-    function closeAsstPanel() {
-        asst.panel.hidden = true;
-        asst.btn.classList.remove("is-open");
-        asst.btn.setAttribute("aria-expanded", "false");
+    function setAsstPanelOpen(open) {
+        if (open === asst.btn.classList.contains("is-open")) return;
+        if (open) {
+            renderAssistantPanel();
+            asst.panel.hidden = false;
+        } else if (asst.panel.contains(document.activeElement)) {
+            asst.btn.focus({ preventScroll: true });
+        }
+        asst.panel.toggleAttribute("inert", !open);
+        asst.btn.classList.toggle("is-open", open);
+        asst.btn.setAttribute("aria-expanded", String(open));
+        playAsstPanelMotion(open);
     }
 
     async function loadAssistants() {
@@ -894,7 +923,7 @@
             }
             currentAssistant = d.selected || target;
             paintCurrentAssistant();
-            closeAsstPanel();
+            setAsstPanelOpen(false);
             toast("已切换为「" + currentAssistant.name + "」");
         } catch (e) {
             toast("切换失败：" + e.message, true);
@@ -904,7 +933,7 @@
     function bindAssistantPicker() {
         asst.btn.addEventListener("click", function (e) {
             e.stopPropagation();
-            if (asst.panel.hidden) openAsstPanel(); else closeAsstPanel();
+            setAsstPanelOpen(!asst.btn.classList.contains("is-open"));
         });
         asst.list.addEventListener("click", function (e) {
             var item = e.target.closest ? e.target.closest("[data-asst-id]") : null;
@@ -913,11 +942,10 @@
         });
         // 点外部与 Esc 收起面板
         document.addEventListener("click", function (e) {
-            if (asst.panel.hidden) return;
-            if (!asst.root.contains(e.target)) closeAsstPanel();
+            if (!asst.root.contains(e.target)) setAsstPanelOpen(false);
         });
         document.addEventListener("keydown", function (e) {
-            if (e.key === "Escape" && !asst.panel.hidden) closeAsstPanel();
+            if (e.key === "Escape") setAsstPanelOpen(false);
         });
     }
 
@@ -999,11 +1027,14 @@
     }
 
     function bindSidebarResizer() {
+        var sidebar = $("chatSidebar");
         var handle = $("chatSideResizer");
-        if (!handle || !app) return;
+        var expand = $("chatSideExpand");
+        if (!sidebar || !handle || !expand || !app) return;
         var storageKey = "campusagent.chat.sideWidth";
         var legacyStorageKey = "govcheck.chat.sideWidth";
         var minWidth = 220;
+        var collapseWidth = 192;
         var maxWidth = 380;
         var width = 250;
         try {
@@ -1017,36 +1048,57 @@
             handle.setAttribute("aria-valuenow", String(width));
         }
 
+        function saveWidth() {
+            try { localStorage.setItem(storageKey, String(width)); } catch (error) {}
+        }
+
+        function setCollapsed(collapsed) {
+            var moveFocus = collapsed ? sidebar.contains(document.activeElement) : document.activeElement === expand;
+            app.classList.toggle("is-sidebar-collapsed", collapsed);
+            sidebar.inert = collapsed;
+            expand.setAttribute("aria-expanded", String(!collapsed));
+            if (moveFocus) (collapsed ? expand : handle).focus({ preventScroll: true });
+        }
+
         applyWidth(width);
+        expand.addEventListener("click", function () { setCollapsed(false); });
         var dragStart = null;
         handle.addEventListener("pointerdown", function (event) {
-            if (event.button !== 0) return;
+            if (event.button !== 0 || dragStart) return;
             event.preventDefault();
-            dragStart = { x: event.clientX, width: width };
+            dragStart = { x: event.clientX, width: width, pointerId: event.pointerId };
             app.classList.add("is-resizing");
             handle.setPointerCapture(event.pointerId);
         });
         handle.addEventListener("pointermove", function (event) {
-            if (!dragStart) return;
-            applyWidth(dragStart.width + event.clientX - dragStart.x);
+            if (!dragStart || event.pointerId !== dragStart.pointerId) return;
+            var desiredWidth = dragStart.width + event.clientX - dragStart.x;
+            applyWidth(desiredWidth);
+            if (desiredWidth <= collapseWidth) {
+                finishResize(event);
+                setCollapsed(true);
+            }
         });
-        function finishResize() {
-            if (!dragStart) return;
+        function finishResize(event) {
+            if (!dragStart || event.pointerId !== dragStart.pointerId) return;
             dragStart = null;
             app.classList.remove("is-resizing");
-            try { localStorage.setItem(storageKey, String(width)); } catch (error) {}
+            if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+            saveWidth();
         }
         handle.addEventListener("pointerup", finishResize);
         handle.addEventListener("pointercancel", finishResize);
+        handle.addEventListener("lostpointercapture", finishResize);
         handle.addEventListener("keydown", function (event) {
             var amount = event.shiftKey ? 32 : 12;
-            if (event.key === "ArrowLeft") applyWidth(width - amount);
+            if (event.key === "Enter" || (event.key === "ArrowLeft" && width === minWidth)) setCollapsed(true);
+            else if (event.key === "ArrowLeft") applyWidth(width - amount);
             else if (event.key === "ArrowRight") applyWidth(width + amount);
             else if (event.key === "Home") applyWidth(minWidth);
             else if (event.key === "End") applyWidth(maxWidth);
             else return;
             event.preventDefault();
-            try { localStorage.setItem(storageKey, String(width)); } catch (error) {}
+            saveWidth();
         });
     }
 
