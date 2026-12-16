@@ -29,6 +29,15 @@ async def main():
     long_prompt = "请帮我梳理奖学金申请需要核实的信息。"
     final_line = "请以当年的正式通知为准。"
 
+    markdown = (
+        "## 一、国家奖学金（本专科生）\n**评审条件与程序**\n"
+        "3. **学院评审与公示**，在学院范围内公示。\n"
+        "   - 公示材料\n   - 申请表\n\n4. 学校审核\n"
+        "> 请核对申请材料。\n"
+        "|项目|时间|要求|申请材料|备注|\n|---|---|---|---|---|\n|申请|周一|核对|申请表|原件|\n"
+        "代码示例\n```python\nprint('<sample>')" + " " * 90 + "# end\n```\n"
+    )
+
     async def route(request_route):
         nonlocal selected
         request = request_route.request
@@ -68,7 +77,7 @@ async def main():
             if text == "异常":
                 events.append(("error", {"message": "模型暂不可用"}))
             else:
-                answer = "申请条件以学校发布的通知为准。\n\n" * 30 + final_line if text == long_prompt else final_line
+                answer = markdown + "申请条件以学校发布的通知为准。\n\n" * 30 + final_line if text == long_prompt else final_line
                 events.extend([("delta", answer), ("done", {})])
                 if not data.get("temporary"):
                     histories.setdefault(data["session_id"], []).extend([
@@ -189,6 +198,14 @@ async def main():
         await page.locator("#exitTemporaryBtn").click()
         await button.click()
         await send(long_prompt)
+        content = page.locator(".chat-content").last
+        await expect(content.locator("h3")).to_have_text("一、国家奖学金（本专科生）")
+        await expect(content.locator("ol")).to_have_attribute("start", "3")
+        await expect(content.locator("ol > li")).to_have_count(2)
+        await expect(content.locator("ol > li > ul > li")).to_have_count(2)
+        await expect(content.locator("pre code")).to_contain_text("<sample>")
+        await expect(content.locator("blockquote p")).to_have_text("请核对申请材料。")
+        await expect(content.locator("table th")).to_have_count(5)
         last_line = page.locator(".chat-content p").last
         await expect(last_line).to_have_text(final_line)
         scroll = page.locator("#chatScroll")
@@ -196,13 +213,21 @@ async def main():
             "mask-image", "linear-gradient(rgb(0, 0, 0) calc(100% - 46px), rgba(0, 0, 0, 0) calc(100% - 14px))"
         )
         await expect(page.locator("#composerInner")).to_have_css("mask-image", "none")
-        for width, height in ((1365, 900), (390, 844)):
+        await page.locator("#chatInput").blur()
+        for width, height in ((1365, 900), (390, 844), (320, 720)):
             await page.set_viewport_size({"width": width, "height": height})
             await scroll.evaluate("el => { el.scrollTop = el.scrollHeight; }")
             assert await scroll.evaluate("el => el.scrollTop > 0")
+            assert await scroll.evaluate("el => el.scrollWidth <= el.clientWidth")
+            assert await page.locator("#composerInner").evaluate(
+                """el => !getComputedStyle(el, '::before').backdropFilter.includes('url(')"""
+            )
             line = await last_line.bounding_box()
             glass = await page.locator("#composerInner").bounding_box()
             assert line["y"] + line["height"] <= glass["y"] - 32, (width, line, glass)
+            await content.evaluate("el => el.scrollIntoView({block: 'start'})")
+            await page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+            await page.screenshot(path=str(OUTPUT / f"markdown-{width}.png"), animations="disabled")
         await page.set_viewport_size({"width": 1365, "height": 900})
         await scroll.evaluate("el => { el.scrollTop = el.scrollHeight; }")
         await page.locator("#chatInput").focus()

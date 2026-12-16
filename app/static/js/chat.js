@@ -44,7 +44,7 @@
     function formatInline(src) {
         return src
             .replace(/\[([^\]]+)\]\((\/campus-map)\)/g, '<a href="$2">$1</a>')
-            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
             .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
             .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
                 '<a href="$2" target="_blank" rel="noopener">$1</a>')
@@ -113,7 +113,7 @@
                 escapeHtml(code.replace(/\s+$/, "")) +
                 "</code></pre>"
             );
-            return PH_CODE + (codeBlocks.length - 1) + "\u0000";
+            return "\n\n" + PH_CODE + (codeBlocks.length - 1) + "\u0000\n\n";
         });
 
         // 2. 其余正文统一转义
@@ -159,7 +159,7 @@
             if (t.indexOf(PH_TABLE) === 0) return t;
             if (/^<(h[2-6]|hr|ul|ol|pre|blockquote)\b/.test(t)) return t;
             if (t.indexOf(PH_CODE) !== -1) return block;
-            return "<p>" + block.replace(/\n/g, "<br>") + "</p>";
+            return "<p>" + t.replace(/\n/g, "<br>") + "</p>";
         }).join("");
 
         // 8. 还原占位符
@@ -171,26 +171,50 @@
 
     function processLists(src) {
         var lines = src.split("\n");
-        var out = [], listType = null;
-        function closeList() {
-            if (listType) { out.push(listType === "ul" ? "</ul>" : "</ol>", ""); listType = null; }
+        var out = [], stack = [];
+        var marker = /^([ \t]*)(?:[-*+]|(\d{1,9})[.)])[ \t]+(.+)$/;
+
+        function closeLevel() {
+            out.push("</li></" + stack.pop().type + ">");
+            if (!stack.length) out.push("");
         }
-        for (var i = 0; i < lines.length; i++) {
-            var ln = lines[i];
-            var ul = ln.match(/^\s*[-*]\s+(.*)$/);
-            var ol = ln.match(/^\s*\d+\.\s+(.*)$/);
-            if (ul) {
-                if (listType !== "ul") { closeList(); out.push("", "<ul>"); listType = "ul"; }
-                out.push("<li>" + ul[1] + "</li>");
-            } else if (ol) {
-                if (listType !== "ol") { closeList(); out.push("", "<ol>"); listType = "ol"; }
-                out.push("<li>" + ol[1] + "</li>");
-            } else {
-                closeList();
-                out.push(ln);
+
+        lines.forEach(function (line, index) {
+            var match = line.match(marker);
+            if (!match) {
+                if (stack.length) {
+                    // 空行分开的列表项仍属于同一个列表。
+                    if (!line.trim() && marker.test(lines[index + 1] || "")) return;
+                    var indent = line.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length;
+                    if (line.trim() && indent > stack[stack.length - 1].indent) {
+                        out.push("<br>" + line.trim());
+                        return;
+                    }
+                    while (stack.length) closeLevel();
+                }
+                out.push(line);
+                return;
             }
-        }
-        closeList();
+
+            var depth = match[1].replace(/\t/g, "    ").length;
+            var type = match[2] ? "ol" : "ul";
+            while (stack.length && stack[stack.length - 1].indent > depth) closeLevel();
+            var parent = stack[stack.length - 1];
+            if (parent && parent.indent === depth && parent.type !== type) {
+                closeLevel();
+                parent = stack[stack.length - 1];
+            }
+            if (!parent || parent.indent < depth) {
+                if (!parent) out.push("");
+                var start = match[2] && Number(match[2]) !== 1 ? ' start="' + Number(match[2]) + '"' : "";
+                out.push("<" + type + start + ">");
+                stack.push({indent: depth, type: type});
+            } else {
+                out.push("</li>");
+            }
+            out.push("<li>" + match[3]);
+        });
+        while (stack.length) closeLevel();
         return out.join("\n");
     }
 

@@ -3,7 +3,7 @@
     'use strict';
 
     if (!window.ResizeObserver ||
-        !CSS.supports('backdrop-filter', 'url("#chatComposerRefraction")')) return;
+        !CSS.supports('backdrop-filter', 'url("#chatAssistantRefraction")')) return;
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
@@ -74,6 +74,5 @@
         observer.observe(surface);
     }
 
-    observeGlass('composerInner', 'chatComposerLensMap');
     observeGlass('chatAsstPanel', 'chatAssistantLensMap');
 })();
