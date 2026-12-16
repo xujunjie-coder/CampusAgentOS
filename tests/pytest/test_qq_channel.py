@@ -251,16 +251,18 @@ def test_parse_public_post_detail_reads_scoped_body_and_comments():
         svc.parse_post(html.replace('/post/B_one', '/post/B_other'), post)
 
 
-def test_browser_search_enters_joined_channel_and_submits_scoped_search():
+@pytest.mark.parametrize('suffix', [' - 腾讯频道', '｜腾讯频道', ' | 腾讯频道 ', ''])
+def test_browser_search_enters_joined_channel_and_submits_scoped_search(suffix):
     collector = svc.BrowserCollector()
     collector.page = page = MagicMock(url='https://pd.qq.com/')
-    public = '''<meta property="og:title" content="稀饭频道丨西华师范大学 - 腾讯频道">
+    public = '''<meta property="og:title" content="稀饭频道丨西华师范大学%s">
     <div class="tab-bar__item">热门</div>
-    <script id="__NUXT_DATA__">[{"guildNum":1,"guildId":2},"CWNUpindao","12345"]</script>'''
+    <script id="__NUXT_DATA__">[{"guildNum":1,"guildId":2},"CWNUpindao","12345"]</script>''' % suffix
     with patch.object(collector, 'open') as open_page, \
          patch.object(collector, 'html', side_effect=[public, native_html(), native_html()]), \
          patch.object(collector, 'wait_search_ready'):
         assert collector.prepare_channel('CWNUpindao') == {'CWNUpindao', '12345'}
+        assert collector.channel_name == '稀饭频道丨西华师范大学'
         collector.search('CWNUpindao', '食堂')
 
     assert open_page.call_args_list == [

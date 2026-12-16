@@ -348,7 +348,10 @@ class BrowserCollector:
         self.open('https://pd.qq.com/g/' + channel, '.tab-bar__item')
         html = self.html()
         title = BeautifulSoup(html, 'html.parser').select_one('meta[property="og:title"]')
-        self.channel_name = (title.get('content', '') if title else '').removesuffix(' - 腾讯频道').strip()
+        # Tencent's initial and client-rendered titles use different site suffixes.
+        # Keep separators inside the channel name for exact sidebar/search matching.
+        raw_title = title.get('content', '') if title else ''
+        self.channel_name = re.sub(r'(?:\s+-\s+|[｜|]\s*)腾讯频道\s*$', '', raw_title).strip()
         if not self.channel_name:
             raise ChannelError('腾讯频道分享页未提供频道名称，无法确认检索范围')
         self.channel_aliases = channel_identity(html, channel)
